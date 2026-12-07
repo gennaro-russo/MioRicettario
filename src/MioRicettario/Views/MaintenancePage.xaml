@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.MaintenancePage"
+             x:DataType="vm:MaintenanceViewModel"
+             Title="Controllo ricettario">
+
+    <Grid RowDefinitions="Auto,Auto,*" Padding="12,8" RowSpacing="8">
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Grid.Column="0" Text="{Binding DuplicatesTitle}" Command="{Binding ShowTabCommand}" CommandParameter="0" Style="{StaticResource SecondaryButton}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsDuplicatesTab}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="1" Text="{Binding ReviewTitle}" Command="{Binding ShowTabCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsReviewTab}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="4">
+            <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsBusy}">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" HeightRequest="22" WidthRequest="22" />
+                <Button Text="Interrompi" Style="{StaticResource FlatButton}" Command="{Binding CancelCommand}" />
+            </HorizontalStackLayout>
+            <Label Text="{Binding Status}" IsVisible="{Binding Status, Converter={StaticResource NotEmpty}}" FontAttributes="Bold" />
+        </VerticalStackLayout>
+
+        <!-- Doppioni -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" IsVisible="{Binding IsDuplicatesTab}" RowSpacing="6">
+            <VerticalStackLayout Spacing="6">
+                <Label Style="{StaticResource Muted}"
+                       Text="Per ogni gruppo tocca la ricetta da tenere (★ suggerita: la più completa). «Unisci» tiene quella e completa i dati mancanti con le altre, che vengono eliminate." />
+                <Button Text="Unisci tutti come suggerito" Command="{Binding MergeAllCommand}" IsVisible="{Binding Groups.Count, Converter={StaticResource NotEmpty}}" />
+            </VerticalStackLayout>
+            <CollectionView Grid.Row="1" ItemsSource="{Binding Groups}" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Nessun doppione trovato." Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="24" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DuplicateGroupViewModel">
+                        <Border Style="{StaticResource Card}" Margin="0,5">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Header}" Style="{StaticResource SectionTitle}" Margin="0" />
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Choices}" Spacing="4">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DuplicateChoice">
+                                            <Border StrokeShape="RoundRectangle 10" Padding="10,6" Stroke="{StaticResource Border}">
+                                                <Border.Triggers>
+                                                    <DataTrigger TargetType="Border" Binding="{Binding IsKeep}" Value="True">
+                                                        <Setter Property="BackgroundColor" Value="{StaticResource SaffronLight}" />
+                                                        <Setter Property="Stroke" Value="{StaticResource Saffron}" />
+                                                    </DataTrigger>
+                                                </Border.Triggers>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding ChooseKeepCommand, Source={RelativeSource AncestorType={x:Type vm:MaintenanceViewModel}}, x:DataType=vm:MaintenanceViewModel}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </Border.GestureRecognizers>
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                    <Label Text="★" TextColor="{StaticResource Saffron}" FontSize="18" VerticalOptions="Center" IsVisible="{Binding IsKeep}" />
+                                                    <VerticalStackLayout Grid.Column="1">
+                                                        <Label Text="{Binding Title}" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation" />
+                                                        <Label Text="{Binding Info}" Style="{StaticResource Muted}" />
+                                                    </VerticalStackLayout>
+                                                    <Button Grid.Column="2" Text="Apri" Style="{StaticResource FlatButton}" FontSize="13"
+                                                            Command="{Binding OpenRecipeCommand, Source={RelativeSource AncestorType={x:Type vm:MaintenanceViewModel}}, x:DataType=vm:MaintenanceViewModel}"
+                                                            CommandParameter="{Binding Recipe}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Button Grid.Column="0" Text="Non sono doppioni" Style="{StaticResource SecondaryButton}" FontSize="13"
+                                            Command="{Binding NotDuplicatesCommand, Source={RelativeSource AncestorType={x:Type vm:MaintenanceViewModel}}, x:DataType=vm:MaintenanceViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                    <Button Grid.Column="1" Text="Unisci" FontSize="13"
+                                            Command="{Binding MergeCommand, Source={RelativeSource AncestorType={x:Type vm:MaintenanceViewModel}}, x:DataType=vm:MaintenanceViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <!-- Da rivedere -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsReviewTab}" RowSpacing="6">
+            <VerticalStackLayout Spacing="4">
+                <Label Style="{StaticResource Muted}"
+                       Text="«Sistema» corregge la struttura senza connessione (preparazioni, numerazione, portata e tipologia). «Rileggi dalla fonte» riscarica la ricetta da Giallo Zafferano, Instagram, Facebook o dal sito, mantenendo preferiti, note e categorie scelte." />
+                <Button Text="Seleziona tutto/niente" Style="{StaticResource FlatButton}" HorizontalOptions="Start" Command="{Binding SelectAllReviewsCommand}" />
+            </VerticalStackLayout>
+            <CollectionView Grid.Row="1" ItemsSource="{Binding Reviews}" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Nessuna ricetta da rivedere." Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="24" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReviewItem">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Padding="0,4">
+                            <CheckBox IsChecked="{Binding IsSelected}" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                <Label Text="{Binding Title}" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Reasons}" FontSize="12" TextColor="{StaticResource Primary}" />
+                                <Label Text="{Binding Source}" Style="{StaticResource Muted}" />
+                                <Label Text="{Binding Status}" FontSize="12" IsVisible="{Binding Status, Converter={StaticResource NotEmpty}}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="2" Text="Apri" Style="{StaticResource FlatButton}" FontSize="13"
+                                    Command="{Binding OpenReviewCommand, Source={RelativeSource AncestorType={x:Type vm:MaintenanceViewModel}}, x:DataType=vm:MaintenanceViewModel}"
+                                    CommandParameter="{Binding .}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+            <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Text="Sistema" Style="{StaticResource SecondaryButton}" Command="{Binding FixSelectedCommand}" />
+                <Button Grid.Column="1" Text="Rileggi dalla fonte" Command="{Binding RefreshSelectedCommand}" />
+            </Grid>
+        </Grid>
+
+        <WebView x:Name="ReaderWebView" Grid.Row="2" HeightRequest="2" WidthRequest="360" Opacity="0.01"
+                 HorizontalOptions="Start" VerticalOptions="End" InputTransparent="True" />
+    </Grid>
+</ContentPage>

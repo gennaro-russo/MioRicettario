@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.TaxonomyPage"
+             x:DataType="vm:TaxonomyViewModel"
+             Title="Categorie ed etichette">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="12,8" RowSpacing="8">
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Button Grid.Column="0" Text="Portate" FontSize="13" Command="{Binding ShowTabCommand}" CommandParameter="0" Style="{StaticResource SecondaryButton}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsCourses}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="1" Text="Tipologie" FontSize="13" Command="{Binding ShowTabCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsDiets}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="2" Text="Etichette" FontSize="13" Command="{Binding ShowTabCommand}" CommandParameter="2" Style="{StaticResource SecondaryButton}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsTags}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                        <Setter Property="TextColor" Value="White" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="4">
+            <Label Style="{StaticResource Muted}" Text="✎ rinomina (aggiorna anche le ricette; se il nome esiste già le unisce) · 🗑 elimina · ↑ sposta in alto" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="22" />
+            <Label Text="{Binding Status}" IsVisible="{Binding Status, Converter={StaticResource NotEmpty}}" FontAttributes="Bold" />
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="2" ItemsSource="{Binding Entries}" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TaxonomyEntry">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2" Padding="4,2">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label Text="{Binding CountText}" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="↑" Style="{StaticResource FlatButton}" FontSize="18"
+                                Command="{Binding MoveUpCommand, Source={RelativeSource AncestorType={x:Type vm:TaxonomyViewModel}}, x:DataType=vm:TaxonomyViewModel}"
+                                CommandParameter="{Binding .}" />
+                        <Button Grid.Column="2" Text="✎" Style="{StaticResource FlatButton}" FontSize="18"
+                                Command="{Binding RenameCommand, Source={RelativeSource AncestorType={x:Type vm:TaxonomyViewModel}}, x:DataType=vm:TaxonomyViewModel}"
+                                CommandParameter="{Binding .}" />
+                        <Button Grid.Column="3" Text="🗑" Style="{StaticResource FlatButton}" FontSize="18"
+                                Command="{Binding DeleteCommand, Source={RelativeSource AncestorType={x:Type vm:TaxonomyViewModel}}, x:DataType=vm:TaxonomyViewModel}"
+                                CommandParameter="{Binding .}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <VerticalStackLayout Grid.Row="3" Spacing="8">
+            <Button Text="+ Aggiungi" Command="{Binding AddCommand}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Text="Predefiniti" Style="{StaticResource SecondaryButton}" Command="{Binding ResetCommand}" />
+                <Button Grid.Column="1" Text="Classifica ricette" Style="{StaticResource SecondaryButton}" Command="{Binding AutoClassifyCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

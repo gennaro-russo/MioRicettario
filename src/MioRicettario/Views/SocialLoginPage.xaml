@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MioRicettario.Views.SocialLoginPage"
+             Title="Accedi">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Label Grid.Row="0" Margin="16,12" Style="{StaticResource Muted}" x:Name="HintLabel"
+               Text="Accedi con il tuo account: la sessione resta solo in questa app e serve a leggere il testo dei post. Usa email/telefono e password (non «Accedi con Facebook»). Quando hai finito tocca «Fatto»." />
+        <WebView Grid.Row="1" x:Name="LoginView" Navigating="OnNavigating" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8" Padding="16">
+            <Button Grid.Column="0" Text="Ricarica" Style="{StaticResource SecondaryButton}" Clicked="OnReloadClicked" />
+            <Button Grid.Column="1" Text="Fatto" Clicked="OnDoneClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

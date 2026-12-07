@@ -1,0 +1,394 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MioRicettario.Core.Models;
+using MioRicettario.Core.Text;
+using MioRicettario.Core.Video;
+using MioRicettario.Services;
+using MioRicettario.Views;
+
+namespace MioRicettario.ViewModels;
+
+public sealed partial class IngredientItem(string text, bool inSection = false) : ObservableObject
+{
+    /// <summary>True se l'ingrediente appartiene a una preparazione con titolo (va indentato).</summary>
+    public bool InSection { get; } = inSection;
+
+    [ObservableProperty]
+    public partial string Text { get; set; } = text;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; }
+
+    /// <summary>Titolo di preparazione, es. "Per la crema:".</summary>
+    public bool IsHeader => RecipeSections.IsHeader(Text);
+    public bool IsItem => !IsHeader;
+}
+
+public sealed record StepItem(int Number, string Text, bool InSection = false, int Index = -1, string? Photo = null)
+{
+    public bool HasPhoto => !string.IsNullOrWhiteSpace(Photo);
+    public bool CanHavePhoto => !IsHeader && Index >= 0;
+    public bool IsHeader => RecipeSections.IsHeader(Text);
+    public string NumberText => IsHeader ? "" : Number.ToString();
+    public string DisplayText => IsHeader ? RecipeSections.HeaderName(Text) : Text;
+}
+
+/// <summary>Una preparazione mostrata come piccola ricetta: i suoi ingredienti e i suoi passaggi.</summary>
+public sealed record PartView(string Title, List<IngredientItem> Ingredients, List<StepItem> Steps)
+{
+    public bool HasIngredients => Ingredients.Count > 0;
+    public bool HasSteps => Steps.Count > 0;
+}
+
+public sealed partial class RecipeDetailViewModel(RecipeRepository repository, RecipeShareService shareService, RecipeRefreshService refresher,
+    PhotoService photos)
+    : ObservableObject, IQueryAttributable
+{
+    private Guid _id;
+    private Dictionary<string, bool> _checked = [];
+
+    public ObservableCollection<IngredientItem> Ingredients { get; } = [];
+    public ObservableCollection<StepItem> Steps { get; } = [];
+    public ObservableCollection<PartView> Parts { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasParts { get; set; }
+
+    /// <summary>Avvisa la pagina che deve (ri)caricare il video.</summary>
+    public event EventHandler<VideoContent?>? VideoChanged;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(InfoText), nameof(HasVideo), nameof(HasNotes), nameof(HasDescription),
+        nameof(HasSource), nameof(ServingsText), nameof(IsFavorite), nameof(ClassificationText), nameof(HasClassification),
+        nameof(Photo), nameof(HasPhoto))]
+    public partial Recipe? Recipe { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServingsText))]
+    public partial int Servings { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIngredientsTab), nameof(IsStepsTab), nameof(IsNotesTab), nameof(IsPartsTab))]
+    public partial int SelectedTab { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsVideoVisible { get; set; } = true;
+
+    public string Title => Recipe?.Title ?? "";
+
+    public string ClassificationText => Recipe is null
+        ? ""
+        : string.Join(" · ", new[] { Recipe.Category, Recipe.Diet }.Where(x => !string.IsNullOrWhiteSpace(x))
+            .Concat(Recipe.Tags.Count == 0 ? [] : [string.Join(" ", Recipe.Tags.Select(t => "#" + t))]));
+
+    public bool HasClassification => !string.IsNullOrWhiteSpace(ClassificationText);
+    public bool IsFavorite => Recipe?.IsFavorite == true;
+    public bool HasVideo => Recipe?.HasVideo == true;
+    public bool HasNotes => !string.IsNullOrWhiteSpace(Recipe?.Notes);
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Recipe?.Description);
+    public bool HasSource => !string.IsNullOrWhiteSpace(Recipe?.SourceUrl);
+    public bool IsIngredientsTab => SelectedTab == 0;
+    public bool IsStepsTab => SelectedTab == 1;
+    public bool IsNotesTab => SelectedTab == 2;
+    public bool IsPartsTab => SelectedTab == 3;
+
+    private int BaseServings => Recipe?.Servings is > 0 ? Recipe.Servings!.Value : 1;
+    private bool KnowsServings => Recipe?.Servings is > 0;
+
+    public string ServingsText => KnowsServings
+        ? $"{Servings} {(Servings == 1 ? "porzione" : "porzioni")}"
+        : $"Dose ×{Servings}";
+
+    public string InfoText
+    {
+        get
+        {
+            if (Recipe is null) return "";
+            var parts = new List<string> { RecipeListItem.SourceName(Recipe.Source) };
+            if (!string.IsNullOrWhiteSpace(Recipe.Author)) parts.Add(Recipe.Source == RecipeSource.Instagram ? "@" + Recipe.Author : Recipe.Author!);
+            if (Recipe.PrepMinutes is int p) parts.Add($"prep. {p} min");
+            if (Recipe.CookMinutes is int c) parts.Add($"cottura {c} min");
+            if (!string.IsNullOrWhiteSpace(Recipe.AddedBy)) parts.Add("aggiunta da " + Recipe.AddedBy!.Split('@')[0]);
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (query.TryGetValue("id", out var v) && Guid.TryParse(v?.ToString(), out var id))
+            _id = id;
+    }
+
+    public async Task LoadAsync()
+    {
+        var recipe = await repository.GetAsync(_id);
+        if (recipe is null)
+        {
+            await Shell.Current.GoToAsync("..");
+            return;
+        }
+
+        var firstLoad = Recipe is null;
+        var videoChanged = firstLoad || Recipe!.VideoUrl != recipe.VideoUrl || Recipe.VideoEmbedUrl != recipe.VideoEmbedUrl;
+        var servingsChanged = Recipe?.Servings != recipe.Servings;
+        Recipe = recipe;
+        HasParts = RecipeSections.HasParts(recipe);
+        if (servingsChanged || Servings == 0) Servings = BaseServings;
+
+        RebuildIngredients();
+        RebuildSteps();
+        RebuildParts();
+
+        // Le ricette con più preparazioni si aprono sulla vista "per preparazione".
+        if (firstLoad && HasParts) SelectedTab = 3;
+        if (!HasParts && SelectedTab == 3) SelectedTab = 0;
+
+        if (videoChanged) VideoChanged?.Invoke(this, VideoPresenter.For(recipe));
+    }
+
+    partial void OnServingsChanged(int value)
+    {
+        RebuildIngredients();
+        RebuildParts();
+    }
+
+    private void RebuildIngredients()
+    {
+        if (Recipe is null) return;
+
+        var factor = (double)Servings / BaseServings;
+        Ingredients.Clear();
+        var inSection = false;
+        for (var idx = 0; idx < Recipe.Ingredients.Count; idx++)
+        {
+            var original = Recipe.Ingredients[idx];
+            if (RecipeSections.IsHeader(original))
+            {
+                inSection = true;
+                Ingredients.Add(new IngredientItem(RecipeSections.HeaderName(original) + ":"));
+                continue;
+            }
+
+            var text = IngredientScaler.Scale(original, factor);
+            // Lo stato "spuntato" si conserva per posizione, così resta anche cambiando le porzioni.
+            var key = $"#{idx}";
+            var item = new IngredientItem(text, inSection) { IsChecked = _checked.GetValueOrDefault(key) };
+            item.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IngredientItem.IsChecked)) _checked[key] = item.IsChecked; };
+            Ingredients.Add(item);
+        }
+    }
+
+    /// <summary>La numerazione dei passaggi riparte da 1 in ogni preparazione.</summary>
+    private void RebuildSteps()
+    {
+        if (Recipe is null) return;
+        Steps.Clear();
+        foreach (var item in NumberSteps(Recipe.Steps)) Steps.Add(item);
+    }
+
+    private List<StepItem> NumberSteps(IEnumerable<string> steps, int firstIndex = 0)
+    {
+        var list = new List<StepItem>();
+        var n = 0;
+        var inSection = false;
+        var index = firstIndex;
+        foreach (var s in steps)
+        {
+            if (RecipeSections.IsHeader(s))
+            {
+                inSection = true;
+                n = 0;
+                list.Add(new StepItem(0, s, Index: index));
+            }
+            else
+            {
+                list.Add(new StepItem(++n, s, inSection, index, Recipe?.StepPhotos.GetValueOrDefault(index)));
+            }
+            index++;
+        }
+        return list;
+    }
+
+    private void RebuildParts()
+    {
+        Parts.Clear();
+        if (Recipe is null || !HasParts) return;
+
+        // Riuso gli stessi IngredientItem della scheda Ingredienti, così le spunte sono condivise.
+        var byHeader = new Dictionary<string, List<IngredientItem>>();
+        List<IngredientItem> current = [];
+        byHeader[""] = current;
+        foreach (var i in Ingredients)
+        {
+            if (i.IsHeader) byHeader[RecipeSections.HeaderName(i.Text)] = current = [];
+            else current.Add(i);
+        }
+
+        foreach (var part in RecipeSections.Split(Recipe))
+        {
+            var ingredients = byHeader.GetValueOrDefault(part.Name ?? "") ?? [];
+            // Ritrovo la posizione dei passaggi della parte nell'elenco completo, per le foto.
+            var start = FindStart(Recipe.Steps, part.Steps);
+            var steps = NumberSteps(part.Steps, start).Select(s => s with { InSection = false, Index = start < 0 ? -1 : s.Index }).ToList();
+            Parts.Add(new PartView(part.Name ?? "Ingredienti e preparazione", ingredients, steps));
+        }
+    }
+
+    private static int FindStart(IReadOnlyList<string> all, IReadOnlyList<string> part)
+    {
+        if (part.Count == 0) return -1;
+        for (var i = 0; i + part.Count <= all.Count; i++)
+            if (all[i] == part[0] && all.Skip(i).Take(part.Count).SequenceEqual(part)) return i;
+        return -1;
+    }
+
+    // ---------- Foto ----------
+
+    public string? Photo => Recipe?.ImageUrl;
+    public bool HasPhoto => !string.IsNullOrWhiteSpace(Recipe?.ImageUrl);
+
+    [RelayCommand]
+    private async Task ChangePhotoAsync()
+    {
+        if (Recipe is null) return;
+        var photo = await photos.ChooseAsync("Foto della ricetta", HasPhoto);
+        if (photo is null) return;
+        Recipe.ImageUrl = photo.Length == 0 ? null : photo;
+        await repository.SaveAsync(Recipe);
+        OnPropertyChanged(nameof(Photo));
+        OnPropertyChanged(nameof(HasPhoto));
+    }
+
+    [RelayCommand]
+    private async Task ChangeStepPhotoAsync(StepItem? step)
+    {
+        if (Recipe is null || step is null || step.Index < 0) return;
+        var photo = await photos.ChooseAsync($"Foto del passaggio {step.Number}", step.HasPhoto, maxSize: 1024);
+        if (photo is null) return;
+        if (photo.Length == 0) Recipe.StepPhotos.Remove(step.Index);
+        else Recipe.StepPhotos[step.Index] = photo;
+        await repository.SaveAsync(Recipe);
+        RebuildSteps();
+        RebuildParts();
+    }
+
+    [RelayCommand]
+    private void IncreaseServings() => Servings = Math.Min(Servings + 1, 99);
+
+    [RelayCommand]
+    private void DecreaseServings() => Servings = Math.Max(Servings - 1, 1);
+
+    [RelayCommand]
+    private void ShowTab(string index) => SelectedTab = int.Parse(index);
+
+    [RelayCommand]
+    private void ToggleVideo() => IsVideoVisible = !IsVideoVisible;
+
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync()
+    {
+        if (Recipe is null) return;
+        Recipe.IsFavorite = !Recipe.IsFavorite;
+        await repository.SaveAsync(Recipe);
+        OnPropertyChanged(nameof(IsFavorite));
+    }
+
+    [RelayCommand]
+    private Task EditAsync() => Shell.Current.GoToAsync($"{nameof(EditRecipePage)}?id={_id}");
+
+    [RelayCommand]
+    private Task CookAsync() => Shell.Current.GoToAsync($"{nameof(CookingModePage)}?id={_id}&servings={Servings}");
+
+    [RelayCommand]
+    private async Task OpenSourceAsync()
+    {
+        if (Recipe?.SourceUrl is { } url) await ExternalLinks.OpenAsync(url);
+    }
+
+    /// <summary>Apre il profilo dell'autore (Instagram) nell'app di Instagram, se installata.</summary>
+    [RelayCommand]
+    private async Task OpenAuthorAsync()
+    {
+        if (Recipe is null || string.IsNullOrWhiteSpace(Recipe.Author)) return;
+        if (Recipe.Source == RecipeSource.Instagram)
+            await ExternalLinks.OpenAsync($"https://www.instagram.com/{Uri.EscapeDataString(Recipe.Author.Trim().TrimStart('@'))}/");
+        else if (Recipe.SourceUrl is { } url)
+            await ExternalLinks.OpenAsync(url);
+    }
+
+    [RelayCommand]
+    private async Task ShareAsync()
+    {
+        if (Recipe is null) return;
+        const string text = "Come testo (WhatsApp, email…)";
+        const string pdf = "Come PDF";
+        const string file = "File per MioRicettario";
+        const string print = "Stampa o salva PDF";
+        var choice = await Shell.Current.DisplayActionSheetAsync("Condividi la ricetta", "Annulla", null, text, pdf, print, file);
+        var servings = KnowsServings ? Servings : (int?)null;
+        try
+        {
+            switch (choice)
+            {
+                case text: await shareService.ShareTextAsync(Recipe, servings); break;
+                case pdf: await shareService.SharePdfAsync(Recipe, servings); break;
+                case print: await shareService.PrintAsync(Recipe, servings); break;
+                case file: await shareService.ShareRecipeFileAsync(Recipe); break;
+            }
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlertAsync("Condividi", ex.Message, "OK");
+        }
+    }
+
+    [RelayCommand]
+    private async Task PrintAsync()
+    {
+        if (Recipe is null) return;
+        try { await shareService.PrintAsync(Recipe, KnowsServings ? Servings : null); }
+        catch (Exception ex) { await Shell.Current.DisplayAlertAsync("Stampa", ex.Message, "OK"); }
+    }
+
+    /// <summary>Rilegge la ricetta dalla fonte (o dal testo originale) per aggiornarne la struttura.</summary>
+    [RelayCommand]
+    private async Task RefreshFromSourceAsync()
+    {
+        if (Recipe is null) return;
+        if (!RecipeRefreshService.CanRefresh(Recipe))
+        {
+            await Shell.Current.DisplayAlertAsync("Rileggi", "Questa ricetta non ha una fonte da rileggere: modificala con ✎.", "OK");
+            return;
+        }
+        var choice = await Shell.Current.DisplayActionSheetAsync("Rileggi la ricetta", "Annulla", null,
+            "Rileggi dalla fonte", "Rielabora con l'AI");
+        if (choice is null or "Annulla") return;
+
+        IsRefreshing = true;
+        try
+        {
+            var outcome = await refresher.RefreshAsync(Recipe, useAi: choice.Contains("AI"));
+            await LoadAsync();
+            await Shell.Current.DisplayAlertAsync("Rileggi", outcome.Message, "OK");
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlertAsync("Rileggi", ex.Message, "OK");
+        }
+        finally { IsRefreshing = false; }
+    }
+
+    [ObservableProperty]
+    public partial bool IsRefreshing { get; set; }
+
+    [RelayCommand]
+    private async Task DeleteAsync()
+    {
+        if (Recipe is null) return;
+        var ok = await Shell.Current.DisplayAlertAsync("Elimina ricetta", $"Vuoi eliminare \"{Recipe.Title}\"?", "Elimina", "Annulla");
+        if (!ok) return;
+        await repository.DeleteAsync(_id);
+        await Shell.Current.GoToAsync("..");
+    }
+}

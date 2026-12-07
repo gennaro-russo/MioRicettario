@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.WhatsAppImportPage"
+             x:DataType="vm:WhatsAppImportViewModel"
+             Title="Importa da WhatsApp">
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12" RowSpacing="10">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="8">
+            <Label Style="{StaticResource Muted}"
+                   Text="Nella chat WhatsApp: ⋮ → Altro → Esporta chat → Senza media, e scegli «Importa nel ricettario». Oppure salva il file e aprilo qui." />
+            <Button Text="Scegli il file della chat" Style="{StaticResource SecondaryButton}" Command="{Binding PickFileCommand}" />
+            <Label Text="{Binding Status}" IsVisible="{Binding Status, Converter={StaticResource NotEmpty}}" FontAttributes="Bold" />
+            <ProgressBar Progress="{Binding Progress}" ProgressColor="{StaticResource Primary}" IsVisible="{Binding IsBusy}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding HasItems}">
+                <Button Grid.Column="0" Text="Seleziona tutto/niente" Style="{StaticResource FlatButton}" Command="{Binding SelectAllCommand}" />
+                <Button Grid.Column="1" Text="Accedi ai social" Style="{StaticResource FlatButton}" Command="{Binding InstagramLoginCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Items}" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:WhatsAppItemViewModel">
+                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" Padding="0,4">
+                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding Icon}" FontSize="20" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center" Spacing="2">
+                            <Label Text="{Binding Title}" MaxLines="2" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
+                            <Label Text="{Binding Status}" FontSize="12" TextColor="{StaticResource Primary}"
+                                   IsVisible="{Binding Status, Converter={StaticResource NotEmpty}}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding HasItems}">
+            <Button Grid.Column="0" Text="Interrompi" Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" />
+            <Button Grid.Column="1" Text="Importa selezionate" Command="{Binding ImportSelectedCommand}" />
+        </Grid>
+
+        <!-- WebView per leggere i post Instagram -->
+        <WebView x:Name="ReaderWebView" Grid.Row="2" HeightRequest="2" WidthRequest="360" Opacity="0.01"
+                 HorizontalOptions="Start" VerticalOptions="End" InputTransparent="True" />
+    </Grid>
+</ContentPage>

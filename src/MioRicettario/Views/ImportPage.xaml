@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.ImportPage"
+             x:DataType="vm:ImportViewModel"
+             Title="Importa ricetta">
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView Grid.Row="0">
+            <VerticalStackLayout Padding="16" Spacing="10">
+
+                <Label Text="Link o testo della ricetta" Style="{StaticResource SectionTitle}" Margin="0" />
+                <Border Style="{StaticResource Card}" Padding="8,0">
+                    <Editor Text="{Binding InputText}"
+                            Placeholder="Incolla un link di Instagram, Facebook, Giallo Zafferano, YouTube o di un sito di ricette, oppure il testo della ricetta"
+                            MinimumHeightRequest="70" />
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" Text="Incolla" Style="{StaticResource SecondaryButton}" Command="{Binding PasteCommand}" />
+                    <Button Grid.Column="1" Text="Importa" Command="{Binding ImportCommand}" />
+                </Grid>
+
+                <HorizontalStackLayout Spacing="10" IsVisible="{Binding IsBusy}">
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" HeightRequest="24" WidthRequest="24" />
+                    <Label Text="{Binding Status}" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Label Text="{Binding Status}" Style="{StaticResource Muted}"
+                       IsVisible="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+
+                <Border Style="{StaticResource Card}" BackgroundColor="{StaticResource WarningBackground}" Stroke="{StaticResource Saffron}"
+                        IsVisible="{Binding Warnings, Converter={StaticResource NotEmpty}}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding Warnings}" TextColor="{StaticResource Warning}" />
+                        <Button Text="{Binding LoginButtonText}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start"
+                                IsVisible="{Binding IsInstagram}" Command="{Binding OpenInstagramLoginCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Testo della didascalia: modificabile e rielaborabile -->
+                <Button Text="Mostra/modifica il testo della ricetta" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                        Command="{Binding ToggleTextEditorCommand}" />
+                <VerticalStackLayout IsVisible="{Binding ShowTextEditor}" Spacing="8">
+                    <Label Text="Per Instagram e Facebook: apri il post, tieni premuto il testo, copia e incolla qui." Style="{StaticResource Muted}" />
+                    <Border Style="{StaticResource Card}" Padding="8,0">
+                        <Editor Text="{Binding RawText}" Placeholder="Testo con ingredienti e procedimento" MinimumHeightRequest="140" />
+                    </Border>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="Rielabora" Style="{StaticResource SecondaryButton}" Command="{Binding ParseTextCommand}" />
+                        <Button Grid.Column="1" Text="✨ Usa l'AI" Command="{Binding UseAiCommand}" IsEnabled="{Binding AiAvailable}" />
+                    </Grid>
+                    <Label Text="Per usare l'AI imposta provider e chiave nelle Impostazioni." Style="{StaticResource Muted}"
+                           IsVisible="{Binding AiAvailable, Converter={StaticResource InverseBool}}" />
+                </VerticalStackLayout>
+
+                <!-- Anteprima -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding HasPreview}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Anteprima" Style="{StaticResource SectionTitle}" Margin="0" />
+                        <Entry Text="{Binding Preview.Title}" Placeholder="Titolo" FontAttributes="Bold" FontSize="18" />
+                        <Label Text="{Binding PreviewInfo}" Style="{StaticResource Muted}" />
+                        <Image Source="{Binding Preview.ImageUrl, Converter={StaticResource Photo}}" HeightRequest="160" Aspect="AspectFill"
+                               IsVisible="{Binding Preview.ImageUrl, Converter={StaticResource NotEmpty}}" />
+                        <Label Text="Ingredienti" FontAttributes="Bold" Margin="0,6,0,0" />
+                        <Label Text="{Binding PreviewIngredients}" />
+                        <Label Text="Procedimento" FontAttributes="Bold" Margin="0,6,0,0" />
+                        <Label Text="{Binding PreviewSteps}" MaxLines="12" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- WebView usato per leggere i post Instagram: minuscolo e quasi invisibile -->
+                <WebView x:Name="ReaderWebView" HeightRequest="2" WidthRequest="360" Opacity="0.01" HorizontalOptions="Start" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8" Padding="16,8,16,16" IsVisible="{Binding HasPreview}">
+            <Button Grid.Column="0" Text="Salva e modifica" Style="{StaticResource SecondaryButton}" Command="{Binding SaveAndEditCommand}" />
+            <Button Grid.Column="1" Text="Salva" Command="{Binding SaveCommand}" />
+        </Grid>
+    </Grid>
+</ContentPage>

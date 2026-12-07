@@ -1,0 +1,400 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MioRicettario.Core.Models;
+using MioRicettario.Core.Text;
+using MioRicettario.Services;
+using MioRicettario.Views;
+
+namespace MioRicettario.ViewModels;
+
+public sealed partial class RecipeListItem(Recipe recipe) : ObservableObject
+{
+    public Recipe Recipe { get; } = recipe;
+    public string Title => Recipe.Title;
+    public string? ImageUrl => Recipe.ImageUrl;
+    public bool HasImage => !string.IsNullOrWhiteSpace(Recipe.ImageUrl);
+    public string TagsText => Recipe.Tags.Count == 0 ? "" : string.Join("  ", Recipe.Tags.Select(t => "#" + t));
+    public bool HasTags => Recipe.Tags.Count > 0;
+
+    [ObservableProperty]
+    public partial bool IsFavorite { get; set; } = recipe.IsFavorite;
+
+    /// <summary>Selezionata nella modalità "Seleziona" (azioni su più ricette).</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    public string Subtitle
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(Recipe.Category)) parts.Add(Recipe.Category!);
+            if (!string.IsNullOrWhiteSpace(Recipe.Diet)) parts.Add(Recipe.Diet!);
+            parts.Add(SourceName(Recipe.Source));
+            if (Recipe.TotalMinutes is int m) parts.Add($"{m} min");
+            if (Recipe.HasVideo) parts.Add("▶ video");
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public static string SourceName(RecipeSource s) => s switch
+    {
+        RecipeSource.GialloZafferano => "Giallo Zafferano",
+        RecipeSource.Instagram => "Instagram",
+        RecipeSource.Facebook => "Facebook",
+        RecipeSource.YouTube => "YouTube",
+        RecipeSource.Web => "Web",
+        _ => "Mia",
+    };
+}
+
+public sealed partial class CategoryChip(string key, string label) : ObservableObject
+{
+    public string Key { get; } = key;
+    public string Label { get; } = label;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
+
+public sealed partial class RecipesViewModel : ObservableObject
+{
+    // Chiavi dei filtri: "c:" portata, "d:" tipologia, "t:" etichetta, "f:" speciali.
+    public const string AllKey = "c:*";
+    public const string NoFilterKey = "f:*";
+    public const string FavoritesKey = "f:fav";
+    public const string VideoKey = "f:video";
+
+    private readonly RecipeRepository _repository;
+    private readonly SyncService _sync;
+    private readonly GoogleAuthService _auth;
+    private readonly SettingsService _settings;
+    private List<Recipe> _all = [];
+    private string _course = AllKey;
+    private string _filter = NoFilterKey;
+
+    public ObservableCollection<RecipeListItem> Recipes { get; } = [];
+
+    /// <summary>Prima riga: portate.</summary>
+    public ObservableCollection<CategoryChip> Categories { get; } = [];
+
+    /// <summary>Seconda riga: preferite, con video, tipologie ed etichette.</summary>
+    public ObservableCollection<CategoryChip> Filters { get; } = [];
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsRefreshing { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; set; }
+
+    [ObservableProperty]
+    public partial string EmptyMessage { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? SyncStatus { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelecting { get; set; }
+
+    [ObservableProperty]
+    public partial string SelectionText { get; set; } = "";
+
+    public RecipesViewModel(RecipeRepository repository, SyncService sync, GoogleAuthService auth, SettingsService settings)
+    {
+        _repository = repository;
+        _sync = sync;
+        _auth = auth;
+        _settings = settings;
+        _repository.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(async () => await LoadAsync());
+        _sync.StatusChanged += (_, s) => MainThread.BeginInvokeOnMainThread(() => SyncStatus = s);
+    }
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter();
+
+    public async Task LoadAsync()
+    {
+        _all = await _repository.GetAllAsync();
+        BuildChips();
+        ApplyFilter();
+    }
+
+    private void BuildChips()
+    {
+        // Mostro solo i valori usati da almeno una ricetta, nell'ordine delle liste delle Impostazioni.
+        static IEnumerable<string> Ordered(IEnumerable<string> used, IReadOnlyList<string> order)
+        {
+            var set = used.Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u.Trim())
+                .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+            return order.Where(o => set.Contains(o, StringComparer.CurrentCultureIgnoreCase))
+                .Concat(set.Where(u => !order.Contains(u, StringComparer.CurrentCultureIgnoreCase)).OrderBy(u => u));
+        }
+
+        var courses = new List<CategoryChip> { new(AllKey, "Tutte") };
+        courses.AddRange(Ordered(_all.Select(r => r.Category ?? ""), _settings.Courses).Select(c => new CategoryChip("c:" + c, c)));
+
+        var filters = new List<CategoryChip> { new(FavoritesKey, "★ Preferite"), new(VideoKey, "▶ Con video") };
+        filters.AddRange(Ordered(_all.Select(r => r.Diet ?? ""), _settings.Diets).Select(d => new CategoryChip("d:" + d, d)));
+        filters.AddRange(Ordered(_all.SelectMany(r => r.Tags), _settings.TagList).Select(t => new CategoryChip("t:" + t, "#" + t)));
+
+        if (courses.All(c => c.Key != _course)) _course = AllKey;
+        if (filters.All(c => c.Key != _filter)) _filter = NoFilterKey;
+        foreach (var c in courses) c.IsSelected = c.Key == _course;
+        foreach (var c in filters) c.IsSelected = c.Key == _filter;
+
+        Categories.Clear();
+        foreach (var c in courses) Categories.Add(c);
+        Filters.Clear();
+        foreach (var c in filters) Filters.Add(c);
+    }
+
+    private void ApplyFilter()
+    {
+        IEnumerable<Recipe> query = _all;
+
+        if (_course != AllKey)
+        {
+            var course = _course[2..];
+            query = query.Where(r => string.Equals(r.Category?.Trim(), course, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        query = _filter switch
+        {
+            NoFilterKey => query,
+            FavoritesKey => query.Where(r => r.IsFavorite),
+            VideoKey => query.Where(r => r.HasVideo),
+            _ when _filter.StartsWith("d:") => query.Where(r => string.Equals(r.Diet, _filter[2..], StringComparison.CurrentCultureIgnoreCase)),
+            _ when _filter.StartsWith("t:") => query.Where(r => r.Tags.Contains(_filter[2..], StringComparer.CurrentCultureIgnoreCase)),
+            _ => query,
+        };
+
+        var search = TextUtils.NormalizeForSearch(SearchText ?? "").Trim();
+        if (search.Length > 0)
+        {
+            var words = search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            query = query.Where(r =>
+            {
+                var haystack = TextUtils.NormalizeForSearch(string.Join(' ',
+                    [r.Title, r.Category ?? "", r.Diet ?? "", r.Author ?? "", string.Join(' ', r.Tags), string.Join(' ', r.Ingredients)]));
+                return words.All(haystack.Contains);
+            });
+        }
+
+        Recipes.Clear();
+        foreach (var r in query.OrderByDescending(r => r.IsFavorite).ThenBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase))
+            Recipes.Add(new RecipeListItem(r));
+
+        IsEmpty = Recipes.Count == 0;
+        EmptyMessage = _all.Count == 0
+            ? "Il ricettario è vuoto.\nCondividi un link da Instagram o Giallo Zafferano e scegli \"Salva nel ricettario\", oppure tocca + per incollarlo o importare una chat WhatsApp."
+            : "Nessuna ricetta trovata.";
+    }
+
+    [RelayCommand]
+    private void SelectCategory(CategoryChip chip)
+    {
+        _course = chip.Key;
+        foreach (var c in Categories) c.IsSelected = c.Key == _course;
+        ApplyFilter();
+    }
+
+    /// <summary>Seconda riga: un tocco attiva il filtro, un secondo tocco lo toglie.</summary>
+    [RelayCommand]
+    private void SelectFilter(CategoryChip chip)
+    {
+        _filter = _filter == chip.Key ? NoFilterKey : chip.Key;
+        foreach (var c in Filters) c.IsSelected = c.Key == _filter;
+        ApplyFilter();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            if (_auth.IsConfigured && await _auth.IsSignedInAsync())
+                await _sync.SyncNowAsync();
+        }
+        catch (Exception)
+        {
+            // Lo stato della sync mostra l'errore.
+        }
+        finally
+        {
+            await LoadAsync();
+            IsRefreshing = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenRecipeAsync(RecipeListItem? item)
+    {
+        if (item is null) return;
+        if (IsSelecting)
+        {
+            item.IsSelected = !item.IsSelected;
+            UpdateSelectionText();
+            return;
+        }
+        await Shell.Current.GoToAsync($"{nameof(RecipeDetailPage)}?id={item.Recipe.Id}");
+    }
+
+    // ---------- Selezione multipla: assegnare categorie ed etichette a più ricette ----------
+
+    [RelayCommand]
+    private void ToggleSelecting()
+    {
+        IsSelecting = !IsSelecting;
+        foreach (var r in Recipes) r.IsSelected = false;
+        UpdateSelectionText();
+    }
+
+    [RelayCommand]
+    private void SelectAllVisible()
+    {
+        var select = Recipes.Any(r => !r.IsSelected);
+        foreach (var r in Recipes) r.IsSelected = select;
+        UpdateSelectionText();
+    }
+
+    private void UpdateSelectionText()
+    {
+        var n = Recipes.Count(r => r.IsSelected);
+        SelectionText = n == 1 ? "1 ricetta selezionata" : $"{n} ricette selezionate";
+    }
+
+    private List<Recipe> SelectedRecipes() => Recipes.Where(r => r.IsSelected).Select(r => r.Recipe).ToList();
+
+    [RelayCommand]
+    private async Task BulkAssignAsync()
+    {
+        var selected = SelectedRecipes();
+        if (selected.Count == 0) { await Shell.Current.DisplayAlertAsync("Seleziona", "Tocca le ricette da modificare.", "OK"); return; }
+
+        const string course = "Imposta portata";
+        const string diet = "Imposta tipologia";
+        const string addTag = "Aggiungi etichetta";
+        const string removeTag = "Togli etichetta";
+        const string delete = "Elimina";
+        var action = await Shell.Current.DisplayActionSheetAsync($"{selected.Count} ricette", "Annulla", delete, course, diet, addTag, removeTag);
+
+        switch (action)
+        {
+            case course:
+            {
+                var value = await PickAsync("Portata", _settings.Courses, allowNone: true);
+                if (value is null) return;
+                await ApplyAsync(selected, r => r.Category = value.Length == 0 ? null : value);
+                break;
+            }
+            case diet:
+            {
+                var value = await PickAsync("Tipologia", _settings.Diets, allowNone: true);
+                if (value is null) return;
+                await ApplyAsync(selected, r => r.Diet = value.Length == 0 ? null : value);
+                break;
+            }
+            case addTag:
+            {
+                var value = await PickAsync("Etichetta da aggiungere", _settings.TagList, allowNone: false);
+                if (string.IsNullOrEmpty(value)) return;
+                await ApplyAsync(selected, r => { if (!r.Tags.Contains(value, StringComparer.CurrentCultureIgnoreCase)) r.Tags.Add(value); });
+                break;
+            }
+            case removeTag:
+            {
+                var used = selected.SelectMany(r => r.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(t => t).ToList();
+                if (used.Count == 0) return;
+                var value = await Shell.Current.DisplayActionSheetAsync("Etichetta da togliere", "Annulla", null, [.. used]);
+                if (value is null || value == "Annulla") return;
+                await ApplyAsync(selected, r => r.Tags.RemoveAll(t => string.Equals(t, value, StringComparison.CurrentCultureIgnoreCase)));
+                break;
+            }
+            case delete:
+            {
+                if (!await Shell.Current.DisplayAlertAsync("Elimina", $"Elimino {selected.Count} ricette?", "Elimina", "Annulla")) return;
+                foreach (var r in selected) await _repository.DeleteAsync(r.Id);
+                break;
+            }
+            default:
+                return;
+        }
+
+        IsSelecting = false;
+        await LoadAsync();
+    }
+
+    /// <summary>Scelta da un elenco, con la possibilità di crearne una nuova. "" = nessuna, null = annullato.</summary>
+    private async Task<string?> PickAsync(string title, IReadOnlyList<string> options, bool allowNone)
+    {
+        const string none = "— Nessuna —";
+        const string create = "+ Nuova…";
+        var buttons = new List<string>();
+        if (allowNone) buttons.Add(none);
+        buttons.AddRange(options);
+        buttons.Add(create);
+
+        var choice = await Shell.Current.DisplayActionSheetAsync(title, "Annulla", null, [.. buttons]);
+        if (choice is null || choice == "Annulla") return null;
+        if (choice == none) return "";
+        if (choice != create) return choice;
+
+        var name = (await Shell.Current.DisplayPromptAsync(title, "Nome", "Crea", "Annulla"))?.Trim().TrimStart('#');
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        if (ReferenceEquals(options, _settings.Courses) || title == "Portata") { if (!_settings.Courses.Contains(name)) _settings.Courses = [.. _settings.Courses, name]; }
+        else if (title == "Tipologia") { if (!_settings.Diets.Contains(name)) _settings.Diets = [.. _settings.Diets, name]; }
+        else if (!_settings.TagList.Contains(name)) _settings.TagList = [.. _settings.TagList, name];
+        return name;
+    }
+
+    private async Task ApplyAsync(List<Recipe> recipes, Action<Recipe> change)
+    {
+        foreach (var r in recipes)
+        {
+            var fresh = await _repository.GetAsync(r.Id);
+            if (fresh is null) continue;
+            change(fresh);
+            await _repository.SaveAsync(fresh);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync(RecipeListItem? item)
+    {
+        if (item is null) return;
+        var recipe = await _repository.GetAsync(item.Recipe.Id);
+        if (recipe is null) return;
+        recipe.IsFavorite = !recipe.IsFavorite;
+        await _repository.SaveAsync(recipe);
+    }
+
+    [RelayCommand]
+    private async Task AddAsync()
+    {
+        const string paste = "Incolla link dagli appunti";
+        const string import = "Importa da link o testo";
+        const string empty = "Nuova ricetta vuota";
+        const string whatsapp = "Importa da una chat WhatsApp";
+        var choice = await Shell.Current.DisplayActionSheetAsync("Aggiungi ricetta", "Annulla", null, paste, import, whatsapp, empty);
+
+        switch (choice)
+        {
+            case paste:
+                var text = Clipboard.Default.HasText ? await Clipboard.Default.GetTextAsync() : null;
+                await Shell.Current.GoToAsync(nameof(ImportPage), new Dictionary<string, object> { ["shared"] = text ?? "" });
+                break;
+            case import:
+                await Shell.Current.GoToAsync(nameof(ImportPage));
+                break;
+            case whatsapp:
+                await Shell.Current.GoToAsync(nameof(WhatsAppImportPage));
+                break;
+            case empty:
+                await Shell.Current.GoToAsync(nameof(EditRecipePage));
+                break;
+        }
+    }
+}

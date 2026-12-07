@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.SettingsPage"
+             x:DataType="vm:SettingsViewModel"
+             Title="Impostazioni">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="10">
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="28" />
+
+            <!-- Google Drive -->
+            <Label Text="Sincronizzazione Google Drive" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding AccountText}" />
+                    <Label Text="Client ID Google" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Entry Text="{Binding GoogleClientIdText}" Placeholder="123456789-abc….apps.googleusercontent.com" FontSize="13" />
+                        <Button Grid.Column="1" Text="Salva" Style="{StaticResource SecondaryButton}" Command="{Binding SaveClientIdCommand}" />
+                    </Grid>
+                    <Button Text="📖 Guida: come creare il Client ID" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                            Command="{Binding OpenHelpCommand}" CommandParameter="google" />
+                    <Label Text="Le ricette vengono salvate nella cartella «MioRicettario» del tuo Drive, un file per ricetta. L'app vede solo i file che crea lei."
+                           Style="{StaticResource Muted}" />
+                    <Button Text="Accedi con Google" Command="{Binding SignInCommand}"
+                            IsVisible="{Binding IsSignedIn, Converter={StaticResource InverseBool}}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsSignedIn}">
+                        <Button Grid.Column="0" Text="Scollega" Style="{StaticResource SecondaryButton}" Command="{Binding SignOutCommand}" />
+                        <Button Grid.Column="1" Text="Sincronizza ora" Command="{Binding SyncNowCommand}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Sincronizza automaticamente" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding AutoSync}" />
+                    </Grid>
+                    <Label Text="{Binding SyncStatus}" Style="{StaticResource Muted}" IsVisible="{Binding SyncStatus, Converter={StaticResource NotEmpty}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Ricettario condiviso -->
+            <Label Text="Ricettario condiviso" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource Muted}"
+                           Text="Per usare lo stesso ricettario in due (ognuno con il suo account Google) e aggiungere ricette entrambi. Va attivato su tutti e due i telefoni; serve l'accesso completo a Drive e Google mostrerà l'avviso «app non verificata»." />
+                    <Button Text="📖 Guida al ricettario condiviso" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                            Command="{Binding OpenHelpCommand}" CommandParameter="condiviso" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Ricettario condiviso" VerticalOptions="Center" FontAttributes="Bold" />
+                        <Switch Grid.Column="1" IsToggled="{Binding SharedMode}" />
+                    </Grid>
+                    <Button Text="Accedi di nuovo a Google" IsVisible="{Binding NeedsReconsent}" Command="{Binding ReconsentCommand}" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding SharedMode}">
+                        <Label Text="{Binding SharedFolderText}" IsVisible="{Binding SharedFolderText, Converter={StaticResource NotEmpty}}" />
+
+                        <Label Text="Invita (chi ha creato il ricettario)" FontAttributes="Bold" Margin="0,6,0,0" />
+                        <Entry Text="{Binding InviteEmail}" Placeholder="Indirizzo Gmail, es. nome@gmail.com" Keyboard="Email" />
+                        <Button Text="Invita come Editor" Command="{Binding InviteCommand}" />
+
+                        <Label Text="Unisciti (chi è stato invitato)" FontAttributes="Bold" Margin="0,6,0,0" />
+                        <Label Style="{StaticResource Muted}" Text="Di solito la cartella condivisa viene trovata da sola dopo l'accesso. Altrimenti incolla qui il link ricevuto." />
+                        <Entry Text="{Binding FolderLink}" Placeholder="https://drive.google.com/drive/folders/…" Keyboard="Url" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="Condividi link" Style="{StaticResource SecondaryButton}" Command="{Binding ShareFolderLinkCommand}" />
+                            <Button Grid.Column="1" Text="Usa questa cartella" Command="{Binding UseFolderLinkCommand}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding SharedStatus}" IsVisible="{Binding SharedStatus, Converter={StaticResource NotEmpty}}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- AI -->
+            <Label Text="Lettura ricette con l'AI (facoltativa)" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Senza AI l'app usa regole semplici, gratis. L'AI legge meglio le didascalie scritte in modo libero: paghi a consumo (pochi centesimi), oppure niente con il livello gratuito di Gemini."
+                           Style="{StaticResource Muted}" />
+                    <Picker Title="Servizio" ItemsSource="{Binding Providers}" SelectedIndex="{Binding ProviderIndex}" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsAiEnabled}">
+                        <Picker Title="Quando usarla" ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" />
+                        <Entry Text="{Binding ApiKey}" Placeholder="Chiave API" IsPassword="True" />
+                        <Label Text="{Binding ApiKeyHelp}" Style="{StaticResource Muted}" />
+                        <Button Text="📖 Dove trovo la chiave?" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                                Command="{Binding OpenHelpCommand}" CommandParameter="ai" />
+                        <Entry Text="{Binding Model}" Placeholder="{Binding ModelPlaceholder}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="Salva" Style="{StaticResource SecondaryButton}" Command="{Binding SaveAiCommand}" />
+                            <Button Grid.Column="1" Text="Prova" Command="{Binding TestAiCommand}" />
+                        </Grid>
+                        <Label Text="{Binding AiTestResult}" IsVisible="{Binding AiTestResult, Converter={StaticResource NotEmpty}}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Instagram -->
+            <Label Text="Instagram e Facebook" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Se l'app non riesce a leggere il testo di un post, accedi qui con email/telefono e password: la sessione resta solo dentro l'app. Non usare «Accedi con Facebook» dentro Instagram: Facebook lo blocca nelle app."
+                           Style="{StaticResource Muted}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="Instagram" Command="{Binding InstagramLoginCommand}" />
+                        <Button Grid.Column="1" Text="Facebook" Command="{Binding FacebookLoginCommand}" />
+                    </Grid>
+                    <Button Text="Esci da entrambi" Style="{StaticResource SecondaryButton}" Command="{Binding InstagramLogoutCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Ricettario: categorie e controllo -->
+            <Label Text="Ricettario" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Button Text="Categorie ed etichette" Style="{StaticResource SecondaryButton}" Command="{Binding OpenTaxonomyCommand}" />
+                    <Label Text="Aggiungi, rinomina o elimina portate, tipologie ed etichette (le ricette si aggiornano)." Style="{StaticResource Muted}" />
+                    <Button Text="Controllo ricettario: doppioni e ricette da rivedere" Style="{StaticResource SecondaryButton}" Command="{Binding OpenMaintenanceCommand}" />
+                    <Button Text="📖 Guida completa" Style="{StaticResource FlatButton}" HorizontalOptions="Start" Command="{Binding OpenHelpCommand}" CommandParameter="" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Aspetto -->
+            <Label Text="Video" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding VideoHeightText}" />
+                    <Slider Minimum="20" Maximum="70" Value="{Binding VideoHeightPercent}"
+                            MinimumTrackColor="{StaticResource Primary}" ThumbColor="{StaticResource Primary}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Backup -->
+            <Label Text="Backup e importazione" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="Importa" Style="{StaticResource SecondaryButton}" Command="{Binding ImportBackupCommand}" />
+                        <Button Grid.Column="1" Text="Esporta" Command="{Binding ExportCommand}" />
+                    </Grid>
+                    <Button Text="Importa ricette da una chat WhatsApp" Style="{StaticResource SecondaryButton}" Command="{Binding WhatsAppImportCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="MioRicettario 1.0" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="0,16" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.EditRecipePage"
+             x:DataType="vm:EditRecipeViewModel"
+             Title="{Binding PageTitle}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Salva" IconImageSource="{FontImageSource Glyph='✓', Size=24, Color=White}" Command="{Binding SaveCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="6">
+
+            <Label Text="Foto" Style="{StaticResource SectionTitle}" />
+            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" HeightRequest="180" IsVisible="{Binding HasPhotoPreview}">
+                <Image Source="{Binding PhotoPreview, Converter={StaticResource Photo}}" Aspect="AspectFill" />
+            </Border>
+            <Button Text="📷 Scegli o scatta la foto" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding ChoosePhotoCommand}" />
+            <Label Text="Le foto dei singoli passaggi si aggiungono dal dettaglio della ricetta, con 📷 accanto a ogni passaggio." Style="{StaticResource Muted}" />
+
+            <Label Text="Titolo" Style="{StaticResource SectionTitle}" />
+            <Entry Text="{Binding RecipeTitle}" Placeholder="Es. Pasta al limone" />
+
+            <Label Text="Descrizione" Style="{StaticResource SectionTitle}" />
+            <Editor Text="{Binding Description}" Placeholder="Facoltativa" />
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <VerticalStackLayout Grid.Column="0">
+                    <Label Text="Porzioni" Style="{StaticResource SectionTitle}" />
+                    <Entry Text="{Binding Servings}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1">
+                    <Label Text="Prep. (min)" Style="{StaticResource SectionTitle}" />
+                    <Entry Text="{Binding PrepMinutes}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="2">
+                    <Label Text="Cottura (min)" Style="{StaticResource SectionTitle}" />
+                    <Entry Text="{Binding CookMinutes}" Keyboard="Numeric" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <VerticalStackLayout Grid.Column="0">
+                    <Label Text="Portata" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Picker ItemsSource="{Binding Courses}" SelectedIndex="{Binding CourseIndex}" Title="Portata" />
+                        <Button Grid.Column="1" Text="+" Style="{StaticResource FlatButton}" FontSize="22" Command="{Binding NewCourseCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1">
+                    <Label Text="Tipologia" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Picker ItemsSource="{Binding Diets}" SelectedIndex="{Binding DietIndex}" Title="Tipologia" />
+                        <Button Grid.Column="1" Text="+" Style="{StaticResource FlatButton}" FontSize="22" Command="{Binding NewDietCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Grid>
+
+            <Label Text="Etichette" Style="{StaticResource SectionTitle}" />
+            <FlexLayout BindableLayout.ItemsSource="{Binding TagChips}" Wrap="Wrap">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TagChip">
+                        <Border Style="{StaticResource Chip}" Margin="0,4,6,0" Padding="12,6">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleTagCommand, Source={RelativeSource AncestorType={x:Type vm:EditRecipeViewModel}}, x:DataType=vm:EditRecipeViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{Binding Name}" FontSize="13">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+            <Button Text="+ Nuova etichetta" Style="{StaticResource FlatButton}" HorizontalOptions="Start" Command="{Binding NewTagCommand}" />
+            <Entry Text="{Binding CustomTags}" Placeholder="Altre etichette, separate da virgola" />
+
+            <Label Text="Ingredienti (uno per riga)" Style="{StaticResource SectionTitle}" />
+            <Label Text="Per le ricette con più preparazioni scrivi un titolo che finisce con i due punti (es. «Per la frolla:», «Per la crema:») prima dei suoi ingredienti, e lo stesso titolo prima dei suoi passaggi." Style="{StaticResource Muted}" />
+            <Button Text="+ Aggiungi preparazione" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding AddPartCommand}" />
+            <Border Style="{StaticResource Card}" Padding="8,0">
+                <Editor Text="{Binding IngredientsText}" MinimumHeightRequest="120" />
+            </Border>
+
+            <Label Text="Procedimento (passaggi separati da una riga vuota)" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}" Padding="8,0">
+                <Editor Text="{Binding StepsText}" MinimumHeightRequest="160" />
+            </Border>
+
+            <Label Text="Note" Style="{StaticResource SectionTitle}" />
+            <Editor Text="{Binding Notes}" Placeholder="Consigli, varianti, conservazione" />
+
+            <Label Text="Link" Style="{StaticResource SectionTitle}" />
+            <Entry Text="{Binding VideoUrl}" Placeholder="Video (Instagram, YouTube, .mp4, .m3u8)" Keyboard="Url" />
+            <Entry Text="{Binding ImageUrl}" Placeholder="Indirizzo web dell'immagine (in alternativa alla foto)" Keyboard="Url" />
+            <Entry Text="{Binding SourceUrl}" Placeholder="Ricetta originale" Keyboard="Url" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,16,0,24">
+                <Button Grid.Column="0" Text="Annulla" Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" />
+                <Button Grid.Column="1" Text="Salva" Command="{Binding SaveCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

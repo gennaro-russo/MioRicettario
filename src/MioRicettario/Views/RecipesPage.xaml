@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.RecipesPage"
+             x:DataType="vm:RecipesViewModel"
+             Title="Il mio ricettario">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Seleziona" IconImageSource="{FontImageSource Glyph='☑', Size=22, Color=White}" Command="{Binding ToggleSelectingCommand}" />
+        <ToolbarItem Text="Aggiungi" IconImageSource="{FontImageSource Glyph='+', Size=26, Color=White}" Command="{Binding AddCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+
+        <SearchBar Grid.Row="0"
+                   Placeholder="Cerca per nome o ingrediente"
+                   Text="{Binding SearchText}"
+                   Margin="8,8,8,0" />
+
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding Categories}"
+                        ItemsLayout="HorizontalList"
+                        HeightRequest="52"
+                        Margin="8,4">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:CategoryChip">
+                    <Border Style="{StaticResource Chip}" Margin="4,6">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding SelectCategoryCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                                                  CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Label Text="{Binding Label}" FontSize="13" VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="TextColor" Value="White" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <CollectionView Grid.Row="2"
+                        ItemsSource="{Binding Filters}"
+                        ItemsLayout="HorizontalList"
+                        HeightRequest="48"
+                        Margin="8,0">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:CategoryChip">
+                    <Border Style="{StaticResource Chip}" Margin="4,6">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding SelectFilterCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                                                  CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Label Text="{Binding Label}" FontSize="13" VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="TextColor" Value="White" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Label Grid.Row="3"
+               Text="{Binding SyncStatus}"
+               IsVisible="{Binding SyncStatus, Converter={StaticResource NotEmpty}}"
+               Style="{StaticResource Muted}"
+               HorizontalTextAlignment="Center"
+               Margin="12,0,12,4" />
+
+        <RefreshView Grid.Row="4"
+                     IsRefreshing="{Binding IsRefreshing}"
+                     Command="{Binding RefreshCommand}"
+                     RefreshColor="{StaticResource Primary}">
+            <CollectionView ItemsSource="{Binding Recipes}"
+                            SelectionMode="None"
+                            Margin="8,0">
+                <CollectionView.EmptyView>
+                    <ContentView>
+                        <Label Text="{Binding EmptyMessage}"
+                               Style="{StaticResource Muted}"
+                               FontSize="15"
+                               HorizontalTextAlignment="Center"
+                               VerticalOptions="Center"
+                               Margin="32" />
+                    </ContentView>
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecipeListItem">
+                        <Border Style="{StaticResource Card}" Margin="4,5" Padding="0">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource SaffronLight}" />
+                                    <Setter Property="Stroke" Value="{StaticResource Saffron}" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenRecipeCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="88,*,Auto" HeightRequest="92">
+                                <Image Grid.Column="0"
+                                       Source="placeholder_recipe.png"
+                                       Aspect="AspectFill" />
+                                <Image Grid.Column="0"
+                                       Source="{Binding ImageUrl, Converter={StaticResource Photo}}"
+                                       IsVisible="{Binding HasImage}"
+                                       Aspect="AspectFill" />
+                                <Label Grid.Column="0" Text="✓" FontSize="34" FontAttributes="Bold" TextColor="White"
+                                       BackgroundColor="#99C8452E" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                                       IsVisible="{Binding IsSelected}" />
+                                <VerticalStackLayout Grid.Column="1" Padding="12,8" Spacing="4" VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="16" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding TagsText}" IsVisible="{Binding HasTags}" FontSize="12" TextColor="{StaticResource Primary}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="2"
+                                        Text="{Binding IsFavorite, Converter={StaticResource FavoriteGlyph}}"
+                                        Style="{StaticResource FlatButton}"
+                                        TextColor="{StaticResource Saffron}"
+                                        FontSize="24"
+                                        WidthRequest="52"
+                                        Command="{Binding ToggleFavoriteCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+        <!-- Barra della selezione multipla -->
+        <Grid Grid.Row="5" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Padding="12,8"
+              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}"
+              IsVisible="{Binding IsSelecting}">
+            <Label Text="{Binding SelectionText}" VerticalOptions="Center" FontAttributes="Bold" />
+            <Button Grid.Column="1" Text="Tutte" Style="{StaticResource FlatButton}" Command="{Binding SelectAllVisibleCommand}" />
+            <Button Grid.Column="2" Text="Azioni…" Command="{Binding BulkAssignCommand}" />
+        </Grid>
+
+        <Button Grid.Row="4"
+                IsVisible="{Binding IsSelecting, Converter={StaticResource InverseBool}}"
+                Text="+"
+                FontSize="30"
+                Padding="0"
+                WidthRequest="60"
+                HeightRequest="60"
+                CornerRadius="30"
+                HorizontalOptions="End"
+                VerticalOptions="End"
+                Margin="20"
+                Shadow="{Shadow Brush=Black, Offset='0,3', Radius=8, Opacity=0.3}"
+                Command="{Binding AddCommand}" />
+    </Grid>
+</ContentPage>

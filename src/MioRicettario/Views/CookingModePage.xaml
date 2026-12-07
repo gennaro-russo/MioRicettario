@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.CookingModePage"
+             x:DataType="vm:CookingModeViewModel"
+             Title="{Binding Title}">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Padding="16,8,16,16" RowSpacing="10">
+
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <VerticalStackLayout Grid.Column="0" VerticalOptions="Center" Spacing="4">
+                <Label Text="{Binding ProgressText}" FontAttributes="Bold" />
+                <ProgressBar Progress="{Binding Progress}" ProgressColor="{StaticResource Primary}" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1" Text="Ingredienti" Style="{StaticResource SecondaryButton}" Padding="12,6"
+                    Command="{Binding ToggleIngredientsCommand}" />
+            <Button Grid.Column="2" Text="▶" Style="{StaticResource SecondaryButton}" Padding="12,6"
+                    IsVisible="{Binding HasVideo}" Command="{Binding ToggleVideoCommand}" />
+        </Grid>
+
+        <Border Grid.Row="1" HeightRequest="240" StrokeThickness="0" BackgroundColor="Black" IsVisible="{Binding ShowVideo}">
+            <WebView x:Name="VideoView" Navigating="OnVideoNavigating" />
+        </Border>
+
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout VerticalOptions="Center" Spacing="10" Margin="0,12">
+                <Border IsVisible="{Binding SectionText, Converter={StaticResource NotEmpty}}" StrokeThickness="0"
+                        BackgroundColor="{StaticResource SaffronLight}" StrokeShape="RoundRectangle 8" Padding="12,6" HorizontalOptions="Start">
+                    <Label Text="{Binding SectionText}" FontAttributes="Bold" FontSize="18" TextColor="{StaticResource PrimaryDark}" />
+                </Border>
+                <Label Text="{Binding StepText}" FontSize="26" LineHeight="1.3" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Border Grid.Row="3" Style="{StaticResource Card}" IsVisible="{Binding ShowIngredients}" MaximumHeightRequest="260">
+            <ScrollView>
+                <Label Text="{Binding IngredientsText}" FontSize="18" LineHeight="1.3" />
+            </ScrollView>
+        </Border>
+
+        <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Grid.Column="0" Text="◀ Indietro" Style="{StaticResource SecondaryButton}" HeightRequest="64" FontSize="18"
+                    Command="{Binding PreviousCommand}" />
+            <Button Grid.Column="1" Text="Avanti ▶" HeightRequest="64" FontSize="18" Command="{Binding NextCommand}" />
+        </Grid>
+    </Grid>
+</ContentPage>
