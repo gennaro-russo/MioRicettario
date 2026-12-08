@@ -141,7 +141,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Label Text="MioRicettario 1.0" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="0,16" />
+            <Label Text="{Binding VersionText}" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="0,16" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

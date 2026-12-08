@@ -32,6 +32,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial bool IsGoogleConfigured { get; set; }
     [ObservableProperty] public partial bool IsSignedIn { get; set; }
     [ObservableProperty] public partial string AccountText { get; set; } = "";
+
+    /// <summary>Versione installata, es. "MioRicettario 1.5.1 (build 7)".</summary>
+    public string VersionText => $"MioRicettario {AppInfo.Current.VersionString} (build {AppInfo.Current.BuildString})";
     [ObservableProperty] public partial string? SyncStatus { get; set; }
     [ObservableProperty] public partial bool AutoSync { get; set; }
 
