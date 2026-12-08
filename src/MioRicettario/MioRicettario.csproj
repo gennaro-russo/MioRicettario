@@ -15,8 +15,8 @@
 
     <ApplicationTitle>MioRicettario</ApplicationTitle>
     <ApplicationId>com.gennaro.mioricettario</ApplicationId>
-    <ApplicationDisplayVersion>1.5.1</ApplicationDisplayVersion>
-    <ApplicationVersion>7</ApplicationVersion>
+    <ApplicationDisplayVersion>1.6.0</ApplicationDisplayVersion>
+    <ApplicationVersion>8</ApplicationVersion>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>
@@ -46,4 +46,16 @@
     <ProjectReference Include="..\MioRicettario.Core\MioRicettario.Core.csproj" />
   </ItemGroup>
 
+
+  <!--
+    Firma fissa: tutti gli APK devono essere firmati con la stessa chiave, altrimenti Android rifiuta
+    l'aggiornamento. La chiave NON è nel repository: tienila in firma\MioRicettario.keystore (e una copia di scorta).
+  -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\firma\MioRicettario.keystore')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildThisFileDirectory)..\..\firma\MioRicettario.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>androiddebugkey</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>android</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>android</AndroidSigningStorePass>
+  </PropertyGroup>
 </Project>

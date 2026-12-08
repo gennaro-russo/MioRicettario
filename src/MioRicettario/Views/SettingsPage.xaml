@@ -141,6 +141,15 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Label Text="Aggiornamenti" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding VersionText}" FontAttributes="Bold" />
+                    <Label Text="All'avvio l'app controlla da sola se c'è una versione nuova e ti propone di installarla." Style="{StaticResource Muted}" />
+                    <Button Text="Controlla aggiornamenti" Style="{StaticResource SecondaryButton}" Command="{Binding CheckUpdatesCommand}" />
+                    <Label Text="{Binding UpdateStatus}" IsVisible="{Binding UpdateStatus, Converter={StaticResource NotEmpty}}" Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+            </Border>
             <Label Text="{Binding VersionText}" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="0,16" />
         </VerticalStackLayout>
     </ScrollView>

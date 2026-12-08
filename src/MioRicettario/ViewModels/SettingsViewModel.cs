@@ -34,6 +34,25 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial string AccountText { get; set; } = "";
 
     /// <summary>Versione installata, es. "MioRicettario 1.5.1 (build 7)".</summary>
+    private readonly UpdateService _updates;
+
+    [ObservableProperty] public partial string? UpdateStatus { get; set; }
+
+    /// <summary>Controlla subito se c'è una versione nuova su GitHub.</summary>
+    [RelayCommand]
+    private async Task CheckUpdatesAsync()
+    {
+        UpdateStatus = "Controllo…";
+        try
+        {
+            var info = await _updates.CheckAsync();
+            if (info is null) { UpdateStatus = "Hai già l'ultima versione."; return; }
+            UpdateStatus = $"Disponibile la versione {info.Version}.";
+            await _updates.AskAndInstallAsync(info);
+        }
+        catch (Exception ex) { UpdateStatus = "Controllo non riuscito: " + ex.Message; }
+    }
+
     public string VersionText => $"MioRicettario {AppInfo.Current.VersionString} (build {AppInfo.Current.BuildString})";
     [ObservableProperty] public partial string? SyncStatus { get; set; }
     [ObservableProperty] public partial bool AutoSync { get; set; }
@@ -82,8 +101,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     };
 
     public SettingsViewModel(SettingsService settings, GoogleAuthService auth, SyncService sync, BackupService backup,
-        IAiRecipeExtractor ai, RecipeRepository repository)
+        IAiRecipeExtractor ai, RecipeRepository repository, UpdateService updates)
     {
+        _updates = updates;
         _repository = repository;
         _settings = settings;
         _auth = auth;

@@ -1,0 +1,7 @@
+{
+  "version": "1.6.0",
+  "build": 8,
+  "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
+  "sha256": "a255c50c255e401062a698811922a66ebf6cbac856d43ec0cf7b39a180cbd006",
+  "notes": "Aggiornamento automatico dall'app; ricette in più portate; filtri che si tolgono con un secondo tocco; ricette collegate; ricettario condiviso più affidabile."
+}

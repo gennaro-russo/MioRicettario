@@ -33,6 +33,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<RecipeRepository>();
         builder.Services.AddSingleton<GoogleAuthService>();
         builder.Services.AddSingleton<SyncService>();
+        builder.Services.AddSingleton<UpdateService>();
         builder.Services.AddSingleton<BackupService>();
         builder.Services.AddSingleton<RecipeShareService>();
         builder.Services.AddSingleton<PhotoService>();

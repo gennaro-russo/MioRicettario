@@ -248,3 +248,16 @@ Gli ingredienti, i passaggi, le porzioni e i tempi si leggono dai dati struttura
 - Il database locale è SQLite (`ricettario.db3` nella cartella dati dell'app).
 - I test in `tests/` coprono parser, scaler, sincronizzazione e importazione da Giallo Zafferano. I dati di prova in `TestData/` sono estratti ridotti delle pagine reali.
 - Icona e colori: rosso pomodoro `#C8452E` e giallo zafferano `#F2A900`.
+
+## Aggiornamenti automatici
+
+All'avvio l'app legge `https://gennaro-russo.github.io/MioRicettario/update/latest.json`. Se il numero di build è più alto di quello installato, propone di scaricare e installare il nuovo APK (la prima volta Android chiede di consentire l'installazione da MioRicettario). In Impostazioni → Aggiornamenti c'è anche «Controlla aggiornamenti».
+
+Per pubblicare una versione:
+
+1. Aumenta `ApplicationDisplayVersion` e `ApplicationVersion` in `src/MioRicettario/MioRicettario.csproj`.
+2. Compila l'APK in Release.
+3. `scripts/pubblica-aggiornamento.sh percorso/app.apk "Novità"` (copia l'APK in `docs/update` e scrive `latest.json`).
+4. `git add -f docs/update && git commit -m "Versione x.y" && git push`.
+
+**Firma:** tutti gli APK devono avere la stessa firma, altrimenti Android rifiuta l'aggiornamento. La chiave è in `firma\MioRicettario.keystore` (fuori dal repository, conservane una copia di scorta). Se il file c'è, il progetto la usa da solo per firmare le build Release.

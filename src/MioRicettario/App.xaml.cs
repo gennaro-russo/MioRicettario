@@ -6,18 +6,25 @@ public partial class App : Application
 {
     private readonly AppShell _shell;
     private readonly SyncService _sync;
+    private readonly UpdateService _updates;
 
-    public App(AppShell shell, SyncService sync)
+    public App(AppShell shell, SyncService sync, UpdateService updates)
     {
         InitializeComponent();
         _shell = shell;
         _sync = sync;
+        _updates = updates;
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(_shell) { Title = "MioRicettario" };
-        window.Created += (_, _) => _ = _sync.TrySyncInBackgroundAsync();
+        window.Created += (_, _) =>
+        {
+            _ = _sync.TrySyncInBackgroundAsync();
+            // Lascio caricare l'elenco prima di proporre l'aggiornamento.
+            _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => _updates.CheckOnStartupAsync());
+        };
         window.Resumed += (_, _) => _ = _sync.TrySyncInBackgroundAsync();
         return window;
     }
