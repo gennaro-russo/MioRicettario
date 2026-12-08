@@ -43,7 +43,7 @@ public sealed partial class TaxonomyViewModel(SettingsService settings, RecipeRe
 
         int Count(string name) => Kind switch
         {
-            TaxonomyKind.Portata => recipes.Count(r => Same(r.Category, name)),
+            TaxonomyKind.Portata => recipes.Count(r => r.Categories.Any(c => Same(c, name))),
             TaxonomyKind.Tipologia => recipes.Count(r => Same(r.Diet, name)),
             _ => recipes.Count(r => r.Tags.Any(t => Same(t, name))),
         };
@@ -51,7 +51,7 @@ public sealed partial class TaxonomyViewModel(SettingsService settings, RecipeRe
         // Valori usati nelle ricette ma assenti dall'elenco (es. scritti a mano): li mostro in fondo.
         var used = Kind switch
         {
-            TaxonomyKind.Portata => recipes.Select(r => r.Category),
+            TaxonomyKind.Portata => recipes.SelectMany(r => r.Categories),
             TaxonomyKind.Tipologia => recipes.Select(r => r.Diet),
             _ => recipes.SelectMany(r => r.Tags),
         };
@@ -182,8 +182,9 @@ public sealed partial class TaxonomyViewModel(SettingsService settings, RecipeRe
             var touched = false;
             switch (Kind)
             {
-                case TaxonomyKind.Portata when Same(r.Category, oldName):
-                    r.Category = newName; touched = true; break;
+                case TaxonomyKind.Portata when r.Categories.Any(c => Same(c, oldName)):
+                    r.SetCategories(r.Categories.Select(c => Same(c, oldName) ? newName : c));
+                    touched = true; break;
                 case TaxonomyKind.Tipologia when Same(r.Diet, oldName):
                     r.Diet = newName; touched = true; break;
                 case TaxonomyKind.Etichetta when r.Tags.Any(t => Same(t, oldName)):

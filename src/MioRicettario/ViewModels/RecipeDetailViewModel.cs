@@ -55,6 +55,12 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
     [ObservableProperty]
     public partial bool HasParts { get; set; }
 
+    /// <summary>Ricette collegate (es. la frolla della crostata): un tocco le apre.</summary>
+    public ObservableCollection<LinkedRecipeItem> LinkedRecipes { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasLinkedRecipes { get; set; }
+
     /// <summary>Avvisa la pagina che deve (ri)caricare il video.</summary>
     public event EventHandler<VideoContent?>? VideoChanged;
 
@@ -79,7 +85,7 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
 
     public string ClassificationText => Recipe is null
         ? ""
-        : string.Join(" · ", new[] { Recipe.Category, Recipe.Diet }.Where(x => !string.IsNullOrWhiteSpace(x))
+        : string.Join(" · ", Recipe.Categories.Append(Recipe.Diet).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!)
             .Concat(Recipe.Tags.Count == 0 ? [] : [string.Join(" ", Recipe.Tags.Select(t => "#" + t))]));
 
     public bool HasClassification => !string.IsNullOrWhiteSpace(ClassificationText);
@@ -139,12 +145,39 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         RebuildIngredients();
         RebuildSteps();
         RebuildParts();
+        await RebuildLinksAsync();
 
         // Le ricette con più preparazioni si aprono sulla vista "per preparazione".
         if (firstLoad && HasParts) SelectedTab = 3;
         if (!HasParts && SelectedTab == 3) SelectedTab = 0;
 
         if (videoChanged) VideoChanged?.Invoke(this, VideoPresenter.For(recipe));
+    }
+
+    private async Task RebuildLinksAsync()
+    {
+        LinkedRecipes.Clear();
+        foreach (var id in Recipe?.LinkedRecipeIds ?? [])
+            if (await repository.GetAsync(id) is { IsDeleted: false } r) LinkedRecipes.Add(new LinkedRecipeItem(r.Id, r.Title));
+        HasLinkedRecipes = LinkedRecipes.Count > 0;
+    }
+
+    [RelayCommand]
+    private Task OpenLinkedAsync(LinkedRecipeItem? item) =>
+        item is null ? Task.CompletedTask : Shell.Current.GoToAsync($"{nameof(RecipeDetailPage)}?id={item.Id}");
+
+    /// <summary>Collega al volo un'altra ricetta (il collegamento vale nei due sensi).</summary>
+    [RelayCommand]
+    private async Task AddLinkAsync()
+    {
+        if (Recipe is null) return;
+        var picked = await RecipePicker.PickAsync(repository, Recipe.Id, Recipe.LinkedRecipeIds);
+        if (picked is null) return;
+        var before = Recipe.LinkedRecipeIds.ToList();
+        Recipe.LinkedRecipeIds.Add(picked.Id);
+        await repository.SaveAsync(Recipe);
+        await repository.UpdateBacklinksAsync(Recipe, before);
+        await RebuildLinksAsync();
     }
 
     partial void OnServingsChanged(int value)

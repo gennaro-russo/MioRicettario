@@ -195,9 +195,9 @@ public static class Taxonomy
         lists ??= TaxonomyLists.Default;
         var diets = siteDiets?.ToList() ?? [];
 
-        var course = GuessCourse(r, lists.Courses);
-        if (course is not null) r.Category = course;
-        else if (r.Category is not null && !lists.Courses.Contains(r.Category)) r.Category = null;
+        var courses = r.Categories.Select(c => MapCourse(c, lists.Courses)).ToList();
+        if (courses.All(c => c is null) && MapCourse(r.Title, lists.Courses) is { } fromTitle) courses.Add(fromTitle);
+        r.SetCategories(courses);
 
         if (string.IsNullOrWhiteSpace(r.Diet) || !lists.Diets.Contains(r.Diet))
             r.Diet = DetectDiet(r, lists.Diets, diets);

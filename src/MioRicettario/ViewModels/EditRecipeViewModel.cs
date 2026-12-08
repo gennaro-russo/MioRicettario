@@ -26,9 +26,13 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
     [ObservableProperty] public partial string PageTitle { get; set; } = "Nuova ricetta";
     [ObservableProperty] public partial string RecipeTitle { get; set; } = "";
     [ObservableProperty] public partial string Description { get; set; } = "";
-    [ObservableProperty] public partial List<string> Courses { get; set; } = [];
+    /// <summary>Portate selezionabili: una ricetta può averne più di una.</summary>
+    public ObservableCollection<TagChip> CourseChips { get; } = [];
+
+    /// <summary>Ricette collegate a questa.</summary>
+    public ObservableCollection<LinkedRecipeItem> LinkedRecipes { get; } = [];
+    [ObservableProperty] public partial bool HasLinkedRecipes { get; set; }
     [ObservableProperty] public partial List<string> Diets { get; set; } = [];
-    [ObservableProperty] public partial int CourseIndex { get; set; }
     [ObservableProperty] public partial int DietIndex { get; set; }
     [ObservableProperty] public partial string CustomTags { get; set; } = "";
     public ObservableCollection<TagChip> TagChips { get; } = [];
@@ -53,11 +57,9 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
     /// <summary>Prepara le liste di portate, tipologie ed etichette (più eventuali valori personalizzati della ricetta).</summary>
     private void LoadLists()
     {
-        var courses = new List<string> { None };
-        courses.AddRange(settings.Courses);
-        if (!string.IsNullOrWhiteSpace(_recipe.Category) && !courses.Contains(_recipe.Category)) courses.Add(_recipe.Category!);
-        Courses = courses;
-        CourseIndex = Math.Max(0, courses.IndexOf(_recipe.Category ?? None));
+        CourseChips.Clear();
+        var courses = settings.Courses.Concat(_recipe.Categories.Where(c => !settings.Courses.Contains(c, StringComparer.CurrentCultureIgnoreCase)));
+        foreach (var c in courses) CourseChips.Add(new TagChip(c, _recipe.HasCategory(c)));
 
         var diets = new List<string> { None };
         diets.AddRange(settings.Diets);
@@ -107,7 +109,7 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
         if (name is null) return;
         if (!settings.Courses.Contains(name, StringComparer.CurrentCultureIgnoreCase)) settings.Courses = [.. settings.Courses, name];
         CaptureSelections();
-        _recipe.Category = name;
+        _recipe.SetCategories(_recipe.Categories.Append(name));
         LoadLists();
     }
 
@@ -140,10 +142,10 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
-    /// <summary>Salva nella ricetta le scelte fatte nella pagina (portata, tipologia, etichette).</summary>
+    /// <summary>Salva nella ricetta le scelte fatte nella pagina (portate, tipologia, etichette).</summary>
     private void CaptureSelections()
     {
-        _recipe.Category = CourseIndex > 0 && CourseIndex < Courses.Count ? Courses[CourseIndex] : null;
+        _recipe.SetCategories(CourseChips.Where(c => c.IsSelected).Select(c => c.Name));
         _recipe.Diet = DietIndex > 0 && DietIndex < Diets.Count ? Diets[DietIndex] : null;
         _recipe.Tags = TagChips.Where(c => c.IsSelected).Select(c => c.Name)
             .Concat(CustomTags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -173,7 +175,42 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
         OnPropertyChanged(nameof(HasPhotoPreview));
         VideoUrl = recipe.VideoUrl ?? recipe.VideoEmbedUrl ?? "";
         SourceUrl = recipe.SourceUrl ?? "";
+        _originalLinks = recipe.LinkedRecipeIds.ToList();
         LoadLists();
+        await LoadLinksAsync();
+    }
+
+    // ---------- Ricette collegate ----------
+
+    private List<Guid> _originalLinks = [];
+
+    private async Task LoadLinksAsync()
+    {
+        LinkedRecipes.Clear();
+        foreach (var id in _recipe.LinkedRecipeIds.ToList())
+        {
+            if (await repository.GetAsync(id) is { IsDeleted: false } r) LinkedRecipes.Add(new LinkedRecipeItem(r.Id, r.Title));
+            else _recipe.LinkedRecipeIds.Remove(id);
+        }
+        HasLinkedRecipes = LinkedRecipes.Count > 0;
+    }
+
+    /// <summary>Cerca una ricetta per nome e la collega a questa.</summary>
+    [RelayCommand]
+    private async Task AddLinkAsync()
+    {
+        var picked = await RecipePicker.PickAsync(repository, _recipe.Id, LinkedRecipes.Select(l => l.Id));
+        if (picked is null) return;
+        LinkedRecipes.Add(new LinkedRecipeItem(picked.Id, picked.Title));
+        HasLinkedRecipes = true;
+    }
+
+    [RelayCommand]
+    private void RemoveLink(LinkedRecipeItem? item)
+    {
+        if (item is null) return;
+        LinkedRecipes.Remove(item);
+        HasLinkedRecipes = LinkedRecipes.Count > 0;
     }
 
     [RelayCommand]
@@ -187,7 +224,7 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
 
         _recipe.Title = RecipeTitle.Trim();
         _recipe.Description = NullIfEmpty(Description);
-        _recipe.Category = CourseIndex > 0 && CourseIndex < Courses.Count ? Courses[CourseIndex] : null;
+        _recipe.SetCategories(CourseChips.Where(c => c.IsSelected).Select(c => c.Name));
         _recipe.Diet = DietIndex > 0 && DietIndex < Diets.Count ? Diets[DietIndex] : null;
         _recipe.Tags = TagChips.Where(c => c.IsSelected).Select(c => c.Name)
             .Concat(CustomTags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(t => t.TrimStart('#')))
@@ -207,7 +244,10 @@ public sealed partial class EditRecipeViewModel(RecipeRepository repository, Set
         _recipe.SourceUrl = NullIfEmpty(SourceUrl);
         ApplyVideo(_recipe, NullIfEmpty(VideoUrl));
 
+        _recipe.LinkedRecipeIds = LinkedRecipes.Select(l => l.Id).Distinct().ToList();
+
         await repository.SaveAsync(_recipe);
+        await repository.UpdateBacklinksAsync(_recipe, _originalLinks);
 
         if (_isNew) await Shell.Current.GoToAsync($"../{nameof(Views.RecipeDetailPage)}?id={_recipe.Id}");
         else await Shell.Current.GoToAsync("..");

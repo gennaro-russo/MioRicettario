@@ -105,7 +105,7 @@ public sealed class RecipeRepository : ISyncLocalStore
     public async Task<List<string>> GetCategoriesAsync()
     {
         var all = await GetAllAsync();
-        return all.Select(r => r.Category?.Trim())
+        return all.SelectMany(r => r.Categories).Select(c => c?.Trim())
             .Where(c => !string.IsNullOrEmpty(c))
             .Select(c => c!)
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
@@ -124,6 +124,26 @@ public sealed class RecipeRepository : ISyncLocalStore
         recipe.Touch();
         await _db.InsertOrReplaceAsync(ToRow(recipe));
         OnChanged();
+    }
+
+    /// <summary>
+    /// Rende i collegamenti reciproci: se A è collegata a B, anche B mostra A.
+    /// Aggiunge il collegamento inverso alle ricette nuove e lo toglie da quelle scollegate.
+    /// </summary>
+    public async Task UpdateBacklinksAsync(Recipe recipe, IEnumerable<Guid> previousLinks)
+    {
+        var now = recipe.LinkedRecipeIds.ToHashSet();
+        var before = previousLinks.ToHashSet();
+        foreach (var id in now.Union(before))
+        {
+            var other = await GetAsync(id);
+            if (other is null || other.IsDeleted) continue;
+            var linked = other.LinkedRecipeIds.Contains(recipe.Id);
+            if (now.Contains(id) && !linked) other.LinkedRecipeIds.Add(recipe.Id);
+            else if (!now.Contains(id) && before.Contains(id) && linked) other.LinkedRecipeIds.Remove(recipe.Id);
+            else continue;
+            await SaveAsync(other);
+        }
     }
 
     /// <summary>Eliminazione "morbida": resta una lapide per propagare l'eliminazione al cloud.</summary>
@@ -192,13 +212,13 @@ public sealed class RecipeRepository : ISyncLocalStore
         Id = r.Id.ToString(),
         Json = RecipeJson.Serialize(r),
         Title = r.Title,
-        Category = r.Category,
+        Category = string.Join(", ", r.Categories),
         IsFavorite = r.IsFavorite,
         IsDeleted = r.IsDeleted,
         UpdatedAtTicks = r.UpdatedAtUtc.Ticks,
         RemoteId = r.RemoteId,
         SearchText = TextUtils.NormalizeForSearch(string.Join(' ',
-            [r.Title, r.Category ?? "", r.Author ?? "", string.Join(' ', r.Tags), string.Join(' ', r.Ingredients)])),
+            [r.Title, string.Join(' ', r.Categories), r.Author ?? "", string.Join(' ', r.Tags), string.Join(' ', r.Ingredients)])),
     };
 
     private static Recipe? ToRecipe(RecipeRow row)

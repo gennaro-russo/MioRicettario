@@ -151,13 +151,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             var changed = 0;
             foreach (var r in await _repository.GetAllAsync())
             {
-                var before = (r.Category, r.Diet, string.Join("|", r.Tags));
+                var before = (string.Join("|", r.Categories), r.Diet, string.Join("|", r.Tags));
                 var copy = r.Clone();
                 Taxonomy.Apply(copy, lists);
-                if (string.IsNullOrWhiteSpace(r.Category)) r.Category = copy.Category;
+                if (r.Categories.Count == 0) r.SetCategories(copy.Categories);
                 if (string.IsNullOrWhiteSpace(r.Diet)) r.Diet = copy.Diet;
                 r.Tags = r.Tags.Concat(copy.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
-                if (before != (r.Category, r.Diet, string.Join("|", r.Tags)))
+                if (before != (string.Join("|", r.Categories), r.Diet, string.Join("|", r.Tags)))
                 {
                     await _repository.SaveAsync(r);
                     changed++;

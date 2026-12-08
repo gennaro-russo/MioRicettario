@@ -45,8 +45,32 @@ public sealed class Recipe
     public int? PrepMinutes { get; set; }
     public int? CookMinutes { get; set; }
 
-    /// <summary>Portata: Antipasti, Primi, Secondi, Dolci… (vedi <see cref="Taxonomy"/>).</summary>
-    public string? Category { get; set; }
+    /// <summary>Portate: Antipasti, Primi, Secondi, Dolci… Una ricetta può stare in più portate (vedi <see cref="Taxonomy"/>).</summary>
+    public List<string> Categories { get; set; } = [];
+
+    /// <summary>
+    /// Prima portata. Resta nel JSON per compatibilità con le versioni precedenti dell'app:
+    /// in lettura aggiunge la portata se manca, null non cancella niente. Per modificare usa <see cref="Categories"/>.
+    /// </summary>
+    public string? Category
+    {
+        get => Categories.FirstOrDefault();
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            var v = value.Trim();
+            if (!Categories.Any(c => string.Equals(c, v, StringComparison.CurrentCultureIgnoreCase))) Categories.Insert(0, v);
+        }
+    }
+
+    /// <summary>True se la ricetta appartiene alla portata indicata.</summary>
+    public bool HasCategory(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && Categories.Any(c => string.Equals(c.Trim(), name.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>Imposta le portate eliminando vuoti e doppioni.</summary>
+    public void SetCategories(IEnumerable<string?> names) =>
+        Categories = names.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim())
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Tipologia: Carne, Pesce, Vegetariano, Vegano…</summary>
     public string? Diet { get; set; }
@@ -57,6 +81,9 @@ public sealed class Recipe
     public List<string> Ingredients { get; set; } = [];
     public List<string> Steps { get; set; } = [];
     public string? Notes { get; set; }
+
+    /// <summary>Ricette collegate (es. la frolla usata in una crostata). Il collegamento vale nei due sensi.</summary>
+    public List<Guid> LinkedRecipeIds { get; set; } = [];
 
     /// <summary>Testo originale da cui è stata ricavata la ricetta (didascalia, messaggio): serve per rielaborarla.</summary>
     public string? SourceText { get; set; }

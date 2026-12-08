@@ -39,7 +39,7 @@ public static class RecipeDocument
         if (!string.IsNullOrWhiteSpace(r.Author)) info.Add((r.Source == RecipeSource.Instagram ? "@" : "") + r.Author);
         if (info.Count > 0) blocks.Add(new(DocBlockKind.Info, string.Join("  ·  ", info)));
 
-        var cls = new[] { r.Category, r.Diet }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList();
+        var cls = r.Categories.Append(r.Diet).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList();
         cls.AddRange(r.Tags.Select(t => "#" + t));
         if (cls.Count > 0) blocks.Add(new(DocBlockKind.Classification, string.Join("  ·  ", cls)));
 

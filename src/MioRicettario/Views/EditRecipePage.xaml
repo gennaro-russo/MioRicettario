@@ -41,21 +41,37 @@
                 </VerticalStackLayout>
             </Grid>
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <VerticalStackLayout Grid.Column="0">
-                    <Label Text="Portata" Style="{StaticResource SectionTitle}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Picker ItemsSource="{Binding Courses}" SelectedIndex="{Binding CourseIndex}" Title="Portata" />
-                        <Button Grid.Column="1" Text="+" Style="{StaticResource FlatButton}" FontSize="22" Command="{Binding NewCourseCommand}" />
-                    </Grid>
-                </VerticalStackLayout>
-                <VerticalStackLayout Grid.Column="1">
-                    <Label Text="Tipologia" Style="{StaticResource SectionTitle}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Picker ItemsSource="{Binding Diets}" SelectedIndex="{Binding DietIndex}" Title="Tipologia" />
-                        <Button Grid.Column="1" Text="+" Style="{StaticResource FlatButton}" FontSize="22" Command="{Binding NewDietCommand}" />
-                    </Grid>
-                </VerticalStackLayout>
+            <Label Text="Portate (puoi sceglierne più di una)" Style="{StaticResource SectionTitle}" />
+            <FlexLayout BindableLayout.ItemsSource="{Binding CourseChips}" Wrap="Wrap">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TagChip">
+                        <Border Style="{StaticResource Chip}" Margin="0,4,6,0" Padding="12,6">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleTagCommand, Source={RelativeSource AncestorType={x:Type vm:EditRecipeViewModel}}, x:DataType=vm:EditRecipeViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{Binding Name}" FontSize="13">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+            <Button Text="+ Nuova portata" Style="{StaticResource FlatButton}" HorizontalOptions="Start" Command="{Binding NewCourseCommand}" />
+
+            <Label Text="Tipologia" Style="{StaticResource SectionTitle}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <Picker ItemsSource="{Binding Diets}" SelectedIndex="{Binding DietIndex}" Title="Tipologia" />
+                <Button Grid.Column="1" Text="+" Style="{StaticResource FlatButton}" FontSize="22" Command="{Binding NewDietCommand}" />
             </Grid>
 
             <Label Text="Etichette" Style="{StaticResource SectionTitle}" />
@@ -100,6 +116,24 @@
 
             <Label Text="Note" Style="{StaticResource SectionTitle}" />
             <Editor Text="{Binding Notes}" Placeholder="Consigli, varianti, conservazione" />
+
+            <Label Text="Ricette collegate" Style="{StaticResource SectionTitle}" />
+            <Label Text="Collega le ricette che si usano insieme, per esempio la frolla di una crostata o il ragù di una lasagna. Il collegamento compare in tutte e due le ricette." Style="{StaticResource Muted}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding LinkedRecipes}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LinkedRecipeItem">
+                        <Border Style="{StaticResource Card}" Padding="12,4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="{Binding Title, StringFormat='🔗 {0}'}" VerticalOptions="Center" />
+                                <Button Grid.Column="1" Text="✕" Style="{StaticResource FlatButton}"
+                                        Command="{Binding RemoveLinkCommand, Source={RelativeSource AncestorType={x:Type vm:EditRecipeViewModel}}, x:DataType=vm:EditRecipeViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="+ Collega una ricetta" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding AddLinkCommand}" />
 
             <Label Text="Link" Style="{StaticResource SectionTitle}" />
             <Entry Text="{Binding VideoUrl}" Placeholder="Video (Instagram, YouTube, .mp4, .m3u8)" Keyboard="Url" />

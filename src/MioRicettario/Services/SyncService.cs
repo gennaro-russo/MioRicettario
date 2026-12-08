@@ -47,6 +47,9 @@ public sealed class SyncService
         StatusChanged?.Invoke(this, "Sincronizzazione in corso…");
         try
         {
+            // Ricettario condiviso: se nel frattempo è arrivato l'invito, passo alla cartella condivisa.
+            if (_settings.SharedMode && await Drive.SwitchToSharedFolderIfAvailableAsync(ct))
+                StatusChanged?.Invoke(this, "Trovato il ricettario condiviso: sincronizzo con quello…");
             var report = await _engine.SyncAsync(ct);
             _settings.LastSyncUtc = DateTime.UtcNow;
             StatusChanged?.Invoke(this, report.ToString());

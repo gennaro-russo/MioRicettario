@@ -29,7 +29,7 @@ public sealed partial class RecipeListItem(Recipe recipe) : ObservableObject
         get
         {
             var parts = new List<string>();
-            if (!string.IsNullOrWhiteSpace(Recipe.Category)) parts.Add(Recipe.Category!);
+            if (Recipe.Categories.Count > 0) parts.Add(string.Join(", ", Recipe.Categories));
             if (!string.IsNullOrWhiteSpace(Recipe.Diet)) parts.Add(Recipe.Diet!);
             parts.Add(SourceName(Recipe.Source));
             if (Recipe.TotalMinutes is int m) parts.Add($"{m} min");
@@ -71,8 +71,9 @@ public sealed partial class RecipesViewModel : ObservableObject
     private readonly GoogleAuthService _auth;
     private readonly SettingsService _settings;
     private List<Recipe> _all = [];
-    private string _course = AllKey;
-    private string _filter = NoFilterKey;
+    // Filtri attivi: più portate (basta una), più filtri della seconda riga (devono valere tutti).
+    private readonly HashSet<string> _courses = [];
+    private readonly HashSet<string> _filters = [];
 
     public ObservableCollection<RecipeListItem> Recipes { get; } = [];
 
@@ -134,16 +135,16 @@ public sealed partial class RecipesViewModel : ObservableObject
         }
 
         var courses = new List<CategoryChip> { new(AllKey, "Tutte") };
-        courses.AddRange(Ordered(_all.Select(r => r.Category ?? ""), _settings.Courses).Select(c => new CategoryChip("c:" + c, c)));
+        courses.AddRange(Ordered(_all.SelectMany(r => r.Categories), _settings.Courses).Select(c => new CategoryChip("c:" + c, c)));
 
         var filters = new List<CategoryChip> { new(FavoritesKey, "★ Preferite"), new(VideoKey, "▶ Con video") };
         filters.AddRange(Ordered(_all.Select(r => r.Diet ?? ""), _settings.Diets).Select(d => new CategoryChip("d:" + d, d)));
         filters.AddRange(Ordered(_all.SelectMany(r => r.Tags), _settings.TagList).Select(t => new CategoryChip("t:" + t, "#" + t)));
 
-        if (courses.All(c => c.Key != _course)) _course = AllKey;
-        if (filters.All(c => c.Key != _filter)) _filter = NoFilterKey;
-        foreach (var c in courses) c.IsSelected = c.Key == _course;
-        foreach (var c in filters) c.IsSelected = c.Key == _filter;
+        _courses.RemoveWhere(k => courses.All(c => c.Key != k));
+        _filters.RemoveWhere(k => filters.All(c => c.Key != k));
+        foreach (var c in courses) c.IsSelected = c.Key == AllKey ? _courses.Count == 0 : _courses.Contains(c.Key);
+        foreach (var c in filters) c.IsSelected = _filters.Contains(c.Key);
 
         Categories.Clear();
         foreach (var c in courses) Categories.Add(c);
@@ -155,21 +156,24 @@ public sealed partial class RecipesViewModel : ObservableObject
     {
         IEnumerable<Recipe> query = _all;
 
-        if (_course != AllKey)
+        if (_courses.Count > 0)
         {
-            var course = _course[2..];
-            query = query.Where(r => string.Equals(r.Category?.Trim(), course, StringComparison.CurrentCultureIgnoreCase));
+            var courses = _courses.Select(k => k[2..]).ToList();
+            query = query.Where(r => courses.Any(r.HasCategory));
         }
 
-        query = _filter switch
+        foreach (var filter in _filters)
         {
-            NoFilterKey => query,
-            FavoritesKey => query.Where(r => r.IsFavorite),
-            VideoKey => query.Where(r => r.HasVideo),
-            _ when _filter.StartsWith("d:") => query.Where(r => string.Equals(r.Diet, _filter[2..], StringComparison.CurrentCultureIgnoreCase)),
-            _ when _filter.StartsWith("t:") => query.Where(r => r.Tags.Contains(_filter[2..], StringComparer.CurrentCultureIgnoreCase)),
-            _ => query,
-        };
+            var f = filter;
+            query = f switch
+            {
+                FavoritesKey => query.Where(r => r.IsFavorite),
+                VideoKey => query.Where(r => r.HasVideo),
+                _ when f.StartsWith("d:") => query.Where(r => string.Equals(r.Diet, f[2..], StringComparison.CurrentCultureIgnoreCase)),
+                _ when f.StartsWith("t:") => query.Where(r => r.Tags.Contains(f[2..], StringComparer.CurrentCultureIgnoreCase)),
+                _ => query,
+            };
+        }
 
         var search = TextUtils.NormalizeForSearch(SearchText ?? "").Trim();
         if (search.Length > 0)
@@ -178,7 +182,7 @@ public sealed partial class RecipesViewModel : ObservableObject
             query = query.Where(r =>
             {
                 var haystack = TextUtils.NormalizeForSearch(string.Join(' ',
-                    [r.Title, r.Category ?? "", r.Diet ?? "", r.Author ?? "", string.Join(' ', r.Tags), string.Join(' ', r.Ingredients)]));
+                    [r.Title, string.Join(' ', r.Categories), r.Diet ?? "", r.Author ?? "", string.Join(' ', r.Tags), string.Join(' ', r.Ingredients)]));
                 return words.All(haystack.Contains);
             });
         }
@@ -193,20 +197,22 @@ public sealed partial class RecipesViewModel : ObservableObject
             : "Nessuna ricetta trovata.";
     }
 
+    /// <summary>Portate: un tocco aggiunge la portata al filtro, un secondo tocco la toglie. "Tutte" azzera.</summary>
     [RelayCommand]
     private void SelectCategory(CategoryChip chip)
     {
-        _course = chip.Key;
-        foreach (var c in Categories) c.IsSelected = c.Key == _course;
+        if (chip.Key == AllKey) _courses.Clear();
+        else if (!_courses.Remove(chip.Key)) _courses.Add(chip.Key);
+        foreach (var c in Categories) c.IsSelected = c.Key == AllKey ? _courses.Count == 0 : _courses.Contains(c.Key);
         ApplyFilter();
     }
 
-    /// <summary>Seconda riga: un tocco attiva il filtro, un secondo tocco lo toglie.</summary>
+    /// <summary>Seconda riga: un tocco attiva il filtro, un secondo tocco lo toglie. Si possono combinare.</summary>
     [RelayCommand]
     private void SelectFilter(CategoryChip chip)
     {
-        _filter = _filter == chip.Key ? NoFilterKey : chip.Key;
-        foreach (var c in Filters) c.IsSelected = c.Key == _filter;
+        if (!_filters.Remove(chip.Key)) _filters.Add(chip.Key);
+        foreach (var c in Filters) c.IsSelected = _filters.Contains(c.Key);
         ApplyFilter();
     }
 
@@ -274,20 +280,30 @@ public sealed partial class RecipesViewModel : ObservableObject
         var selected = SelectedRecipes();
         if (selected.Count == 0) { await Shell.Current.DisplayAlertAsync("Seleziona", "Tocca le ricette da modificare.", "OK"); return; }
 
-        const string course = "Imposta portata";
+        const string course = "Aggiungi portata";
+        const string removeCourse = "Togli portata";
         const string diet = "Imposta tipologia";
         const string addTag = "Aggiungi etichetta";
         const string removeTag = "Togli etichetta";
         const string delete = "Elimina";
-        var action = await Shell.Current.DisplayActionSheetAsync($"{selected.Count} ricette", "Annulla", delete, course, diet, addTag, removeTag);
+        var action = await Shell.Current.DisplayActionSheetAsync($"{selected.Count} ricette", "Annulla", delete, course, removeCourse, diet, addTag, removeTag);
 
         switch (action)
         {
             case course:
             {
-                var value = await PickAsync("Portata", _settings.Courses, allowNone: true);
-                if (value is null) return;
-                await ApplyAsync(selected, r => r.Category = value.Length == 0 ? null : value);
+                var value = await PickAsync("Portata", _settings.Courses, allowNone: false);
+                if (string.IsNullOrEmpty(value)) return;
+                await ApplyAsync(selected, r => r.SetCategories(r.Categories.Append(value)));
+                break;
+            }
+            case removeCourse:
+            {
+                var used = selected.SelectMany(r => r.Categories).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(t => t).ToList();
+                if (used.Count == 0) return;
+                var value = await Shell.Current.DisplayActionSheetAsync("Portata da togliere", "Annulla", null, [.. used]);
+                if (value is null || value == "Annulla") return;
+                await ApplyAsync(selected, r => r.Categories.RemoveAll(c => string.Equals(c, value, StringComparison.CurrentCultureIgnoreCase)));
                 break;
             }
             case diet:

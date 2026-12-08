@@ -111,12 +111,7 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
 
         // Ricettario condiviso: prima cerco una cartella "MioRicettario" che qualcuno ha condiviso con me.
         if (preferSharedFolder?.Invoke() == true)
-        {
-            var qs = Uri.EscapeDataString($"name = '{FolderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and sharedWithMe = true");
-            var shared = await SendJsonAsync(HttpMethod.Get, $"{Api}/files?q={qs}&spaces=drive&fields=files(id,capabilities/canAddChildren)", null, ct);
-            id = shared?["files"]?.AsArray()
-                .FirstOrDefault(f => f?["capabilities"]?["canAddChildren"]?.GetValue<bool>() == true)?["id"]?.GetValue<string>();
-        }
+            id = await FindSharedFolderIdAsync(ct);
 
         if (id is null)
         {
@@ -138,6 +133,53 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
     }
 
     // ---------- Condivisione ----------
+
+    /// <summary>
+    /// Ricettario condiviso: se qualcuno mi ha condiviso una cartella "MioRicettario" in cui posso scrivere
+    /// e sto usando una cartella diversa (es. la mia, creata prima dell'invito), passo a quella condivisa.
+    /// Restituisce true se ha cambiato cartella.
+    /// </summary>
+    public async Task<bool> SwitchToSharedFolderIfAvailableAsync(CancellationToken ct = default)
+    {
+        if (preferSharedFolder?.Invoke() != true) return false;
+        var shared = await FindSharedFolderIdAsync(ct);
+        if (shared is null || shared == getFolderId()) return false;
+
+        // Se la cartella in uso è già una cartella condivisa con me (scelta col link), la lascio stare.
+        var current = getFolderId();
+        if (!string.IsNullOrEmpty(current))
+        {
+            try
+            {
+                var info = await GetFolderInfoAsync(current, ct);
+                if (info.OwnerEmail is not null && !await IsMeAsync(info.OwnerEmail, ct)) return false;
+            }
+            catch (DriveException) { /* cartella sparita: passo a quella condivisa */ }
+        }
+
+        setFolderId(shared);
+        return true;
+    }
+
+    private async Task<string?> FindSharedFolderIdAsync(CancellationToken ct)
+    {
+        var qs = Uri.EscapeDataString($"name = '{FolderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and sharedWithMe = true");
+        var shared = await SendJsonAsync(HttpMethod.Get, $"{Api}/files?q={qs}&spaces=drive&fields=files(id,capabilities/canAddChildren)", null, ct);
+        return shared?["files"]?.AsArray()
+            .FirstOrDefault(f => f?["capabilities"]?["canAddChildren"]?.GetValue<bool>() == true)?["id"]?.GetValue<string>();
+    }
+
+    private string? _myEmail;
+
+    private async Task<bool> IsMeAsync(string email, CancellationToken ct)
+    {
+        if (_myEmail is null)
+        {
+            var about = await SendJsonAsync(HttpMethod.Get, $"{Api}/about?fields=user(emailAddress)", null, ct);
+            _myEmail = about?["user"]?["emailAddress"]?.GetValue<string>() ?? "";
+        }
+        return string.Equals(_myEmail, email, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Informazioni sulla cartella in uso (crea quella personale se non esiste).</summary>
     public async Task<DriveFolderInfo> GetFolderInfoAsync(CancellationToken ct = default)

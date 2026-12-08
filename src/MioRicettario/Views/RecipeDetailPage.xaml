@@ -54,6 +54,22 @@
                 </Label>
                 <Button Text="+ Portata, tipologia, etichette" Style="{StaticResource FlatButton}" HorizontalOptions="Start" FontSize="13"
                         IsVisible="{Binding HasClassification, Converter={StaticResource InverseBool}}" Command="{Binding EditCommand}" />
+                <!-- Ricette collegate -->
+                <FlexLayout BindableLayout.ItemsSource="{Binding LinkedRecipes}" Wrap="Wrap" IsVisible="{Binding HasLinkedRecipes}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LinkedRecipeItem">
+                            <Border Style="{StaticResource Chip}" Margin="0,4,6,0" Padding="12,6">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenLinkedCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeDetailViewModel}}, x:DataType=vm:RecipeDetailViewModel}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="{Binding Title, StringFormat='🔗 {0}'}" FontSize="13" TextColor="{StaticResource Primary}" />
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
+                <Button Text="🔗 Collega una ricetta" Style="{StaticResource FlatButton}" HorizontalOptions="Start" FontSize="13"
+                        Command="{Binding AddLinkCommand}" />
                 <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsRefreshing}">
                     <ActivityIndicator IsRunning="{Binding IsRefreshing}" HeightRequest="20" WidthRequest="20" />
                     <Label Text="Rileggo la ricetta…" VerticalOptions="Center" />

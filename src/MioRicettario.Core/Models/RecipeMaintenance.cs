@@ -90,7 +90,7 @@ public static partial class RecipeMaintenance
         r.Ingredients.Count(i => !RecipeSections.IsHeader(i)) * 2 +
         r.Steps.Count(s => !RecipeSections.IsHeader(s)) * 2 +
         (r.HasVideo ? 3 : 0) + (string.IsNullOrWhiteSpace(r.ImageUrl) ? 0 : 2) +
-        (r.IsFavorite ? 2 : 0) + (string.IsNullOrWhiteSpace(r.Category) ? 0 : 1) +
+        (r.IsFavorite ? 2 : 0) + (r.Categories.Count == 0 ? 0 : 1) +
         (string.IsNullOrWhiteSpace(r.Notes) ? 0 : 1) +
         r.UpdatedAtUtc.Ticks / (double)TimeSpan.TicksPerDay / 1e6; // a parità, la più recente
 
@@ -115,7 +115,8 @@ public static partial class RecipeMaintenance
             result.Servings ??= o.Servings;
             result.PrepMinutes ??= o.PrepMinutes;
             result.CookMinutes ??= o.CookMinutes;
-            result.Category ??= o.Category;
+            result.SetCategories(result.Categories.Concat(o.Categories));
+            result.LinkedRecipeIds = result.LinkedRecipeIds.Concat(o.LinkedRecipeIds).Where(id => id != result.Id && id != o.Id).Distinct().ToList();
             result.Diet ??= o.Diet;
             result.Author ??= o.Author;
             result.SourceUrl ??= o.SourceUrl;
@@ -149,7 +150,7 @@ public static partial class RecipeMaintenance
         r.SourceUrl = fresh.SourceUrl ?? r.SourceUrl;
         r.SourceText = fresh.SourceText ?? r.SourceText;
         if (fresh.Source != RecipeSource.Manuale) r.Source = fresh.Source;
-        r.Category = string.IsNullOrWhiteSpace(r.Category) ? fresh.Category : r.Category;
+        if (r.Categories.Count == 0) r.SetCategories(fresh.Categories);
         r.Diet = string.IsNullOrWhiteSpace(r.Diet) ? fresh.Diet : r.Diet;
         r.Tags = r.Tags.Concat(fresh.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
         if (!string.IsNullOrWhiteSpace(fresh.Notes) && (r.Notes is null || !r.Notes.Contains(fresh.Notes.Trim())))
@@ -165,7 +166,7 @@ public static partial class RecipeMaintenance
         var reasons = new List<string>();
         if (r.Ingredients.Count == 0) reasons.Add("senza ingredienti");
         if (r.Steps.Count == 0) reasons.Add("senza procedimento");
-        if (string.IsNullOrWhiteSpace(r.Category)) reasons.Add("senza portata");
+        if (r.Categories.Count == 0) reasons.Add("senza portata");
         if (string.IsNullOrWhiteSpace(r.Diet)) reasons.Add("senza tipologia");
         if (r.Ingredients.Any(i => RecipeSections.TryNormalizeHeader(i) is { } h && !RecipeSections.IsHeader(i)) ||
             r.Steps.Any(s => RecipeSections.TryNormalizeHeader(s) is { } h2 && !RecipeSections.IsHeader(s)))
@@ -193,7 +194,7 @@ public static partial class RecipeMaintenance
 
         var copy = r.Clone();
         Taxonomy.Apply(copy, lists);
-        if (string.IsNullOrWhiteSpace(r.Category)) r.Category = copy.Category;
+        if (r.Categories.Count == 0) r.SetCategories(copy.Categories);
         if (string.IsNullOrWhiteSpace(r.Diet)) r.Diet = copy.Diet;
         r.Tags = r.Tags.Concat(copy.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
 
@@ -203,7 +204,7 @@ public static partial class RecipeMaintenance
     private static bool LooksLikeQuantity(string line) => line.Any(char.IsDigit);
 
     private static string Fingerprint(Recipe r) =>
-        string.Join("\u0001", r.Ingredients) + "\u0002" + string.Join("\u0001", r.Steps) + "\u0002" + r.Category + r.Diet + string.Join(",", r.Tags);
+        string.Join("\u0001", r.Ingredients) + "\u0002" + string.Join("\u0001", r.Steps) + "\u0002" + string.Join(",", r.Categories) + r.Diet + string.Join(",", r.Tags);
 
     [GeneratedRegex(@"^\s*(\d{1,2}|step\s*\d{1,2}|passo\s*\d{1,2})\s*[.)\-:°]\s+", RegexOptions.IgnoreCase)]
     private static partial Regex LeadingNumberRegex();
