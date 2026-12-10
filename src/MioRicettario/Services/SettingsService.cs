@@ -75,6 +75,32 @@ public sealed class SettingsService
         set => Preferences.Default.Set(nameof(GoogleEmail), value);
     }
 
+    /// <summary>Ricettario condiviso: usa in automatico l'AI (chiave e modello) di chi ha invitato.</summary>
+    public bool UseSharedAi
+    {
+        get => Preferences.Default.Get(nameof(UseSharedAi), true);
+        set => Preferences.Default.Set(nameof(UseSharedAi), value);
+    }
+
+    /// <summary>Chi fornisce l'AI condivisa in uso (es. "Gennaro"), null se l'AI è la propria.</summary>
+    public string? SharedAiOwner
+    {
+        get => Preferences.Default.Get<string?>(nameof(SharedAiOwner), null);
+        set => Preferences.Default.Set(nameof(SharedAiOwner), value);
+    }
+
+    /// <summary>Ultime impostazioni condivise scritte o applicate (per non riscriverle a ogni sincronizzazione).</summary>
+    public string? LastSharedSettingsJson
+    {
+        get => Preferences.Default.Get<string?>(nameof(LastSharedSettingsJson), null);
+        set => Preferences.Default.Set(nameof(LastSharedSettingsJson), value);
+    }
+
+    /// <summary>Client ID di Google in uso: quello inserito nell'app o, se manca, quello compilato nell'APK.</summary>
+    public string? EffectiveGoogleClientId =>
+        !string.IsNullOrWhiteSpace(GoogleClientId) ? GoogleAuthService.NormalizeClientId(GoogleClientId!)
+        : GoogleOAuthConfig.IsConfigured ? GoogleOAuthConfig.ClientId : null;
+
     /// <summary>Altezza del video nel dettaglio ricetta (frazione dello schermo in verticale).</summary>
     public double VideoHeightRatio
     {

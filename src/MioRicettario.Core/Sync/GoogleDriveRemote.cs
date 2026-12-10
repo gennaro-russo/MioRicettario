@@ -102,6 +102,70 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
         }
     }
 
+    // ---------- File "di servizio" nella cartella (lista della spesa, impostazioni condivise, inviti) ----------
+
+    /// <summary>Id della cartella in uso (la crea se serve).</summary>
+    public Task<string> GetCurrentFolderIdAsync(CancellationToken ct = default) => EnsureFolderAsync(ct);
+
+    /// <summary>Legge un file JSON per nome dalla cartella indicata (o da quella in uso). Null se non esiste.</summary>
+    public async Task<string?> ReadNamedFileAsync(string name, string? folderId = null, CancellationToken ct = default)
+    {
+        var id = await FindNamedFileIdAsync(name, folderId ?? await EnsureFolderAsync(ct), ct);
+        if (id is null) return null;
+        using var req = await CreateRequestAsync(HttpMethod.Get, $"{Api}/files/{id}?alt=media", ct);
+        using var resp = await http.SendAsync(req, ct);
+        if (resp.StatusCode == HttpStatusCode.NotFound) return null;
+        await EnsureSuccessAsync(resp, ct);
+        return await resp.Content.ReadAsStringAsync(ct);
+    }
+
+    /// <summary>Crea o sovrascrive un file JSON con questo nome nella cartella indicata (o in quella in uso).</summary>
+    public async Task WriteNamedFileAsync(string name, string json, string? folderId = null, CancellationToken ct = default)
+    {
+        var folder = folderId ?? await EnsureFolderAsync(ct);
+        var existing = await FindNamedFileIdAsync(name, folder, ct);
+        var metadata = new JsonObject { ["name"] = name, ["mimeType"] = "application/json" };
+        if (existing is null) metadata["parents"] = new JsonArray(folder);
+
+        var url = existing is null
+            ? $"{UploadApi}/files?uploadType=multipart&fields=id"
+            : $"{UploadApi}/files/{existing}?uploadType=multipart&fields=id";
+        var content = new MultipartContent("related");
+        content.Add(new StringContent(metadata.ToJsonString(), Encoding.UTF8, "application/json"));
+        content.Add(new StringContent(json, Encoding.UTF8, "application/json"));
+        await SendJsonAsync(existing is null ? HttpMethod.Post : HttpMethod.Patch, url, content, ct);
+    }
+
+    /// <summary>Elimina (sposta nel cestino) un file per nome, se c'è.</summary>
+    public async Task DeleteNamedFileAsync(string name, string? folderId = null, CancellationToken ct = default)
+    {
+        var id = await FindNamedFileIdAsync(name, folderId ?? await EnsureFolderAsync(ct), ct);
+        if (id is null) return;
+        try
+        {
+            var body = new StringContent("""{"trashed":true}""", Encoding.UTF8, "application/json");
+            await SendJsonAsync(HttpMethod.Patch, $"{Api}/files/{id}?fields=id", body, ct);
+        }
+        catch (DriveException) { /* senza permessi sul file: pazienza, scade da solo */ }
+    }
+
+    private async Task<string?> FindNamedFileIdAsync(string name, string folderId, CancellationToken ct)
+    {
+        var q = Uri.EscapeDataString($"name = '{name.Replace("'", "\\'")}' and '{folderId}' in parents and trashed = false");
+        var node = await SendJsonAsync(HttpMethod.Get, $"{Api}/files?q={q}&spaces=drive&fields=files(id)&orderBy=modifiedTime desc", null, ct);
+        return node?["files"]?.AsArray().FirstOrDefault()?["id"]?.GetValue<string>();
+    }
+
+    /// <summary>Tutte le cartelle "MioRicettario" condivise con me in cui posso scrivere.</summary>
+    public async Task<IReadOnlyList<string>> FindSharedFolderIdsAsync(CancellationToken ct = default)
+    {
+        var qs = Uri.EscapeDataString($"name = '{FolderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false and sharedWithMe = true");
+        var shared = await SendJsonAsync(HttpMethod.Get, $"{Api}/files?q={qs}&spaces=drive&fields=files(id,capabilities/canAddChildren)", null, ct);
+        return (shared?["files"]?.AsArray() ?? [])
+            .Where(f => f?["capabilities"]?["canAddChildren"]?.GetValue<bool>() == true)
+            .Select(f => f!["id"]!.GetValue<string>()).ToList();
+    }
+
     private async Task<string> EnsureFolderAsync(CancellationToken ct)
     {
         var cached = getFolderId();

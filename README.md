@@ -261,3 +261,11 @@ Per pubblicare una versione:
 4. `git add -f docs/update && git commit -m "Versione x.y" && git push`.
 
 **Firma:** tutti gli APK devono avere la stessa firma, altrimenti Android rifiuta l'aggiornamento. La chiave è in `firma\MioRicettario.keystore` (fuori dal repository, conservane una copia di scorta). Se il file c'è, il progetto la usa da solo per firmare le build Release.
+
+## Ricettario di famiglia con codice di invito
+
+Chi invita scrive il Gmail dell'altra persona e tocca **Crea invito e codice**: l'app condivide la cartella Drive con quell'indirizzo, salva nella cartella `impostazioni-condivise.json` (servizio AI, chiave e modello di chi invita) e un file `invito-….json` cifrato con il codice (AES-GCM, chiave derivata dal codice con PBKDF2). Il codice (es. `K7PQ-4M9X`, valido 14 giorni) si manda su un altro canale insieme al link dell'APK e al Client ID Google. Chi è invitato tocca **Ho un codice di invito**, incolla il messaggio e accede a Google: l'app trova l'invito tra le cartelle condivise con lui, passa a quella cartella, applica l'AI condivisa e cancella il file d'invito.
+
+## Lista della spesa
+
+`Core/Shopping`: `ShoppingListBuilder` trasforma le righe degli ingredienti in voci (nome, quantità, reparto) e somma quelle uguali; `VoiceShoppingParser` interpreta le frasi dettate; `ShoppingListSync` unisce le liste dei due telefoni voce per voce (file `lista-spesa.json` nella cartella Drive). La dettatura usa il riconoscimento vocale di Android (`RecognizerIntent`, italiano).

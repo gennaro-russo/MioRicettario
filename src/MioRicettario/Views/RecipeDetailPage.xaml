@@ -77,14 +77,16 @@
                 <Label Text="{Binding Recipe.Description}" IsVisible="{Binding HasDescription}" MaxLines="4" LineBreakMode="TailTruncation" />
 
                 <!-- Porzioni e modalità cucina -->
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6" Margin="0,4">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="6" Margin="0,4">
                     <Button Grid.Column="0" Text="−" Style="{StaticResource SecondaryButton}" WidthRequest="44" Padding="0"
                             Command="{Binding DecreaseServingsCommand}" />
                     <Label Grid.Column="1" Text="{Binding ServingsText}" VerticalOptions="Center" FontAttributes="Bold"
                            MinimumWidthRequest="96" HorizontalTextAlignment="Center" />
                     <Button Grid.Column="2" Text="+" Style="{StaticResource SecondaryButton}" WidthRequest="44" Padding="0"
                             Command="{Binding IncreaseServingsCommand}" />
-                    <Button Grid.Column="3" Text="👩‍🍳 Cucina" HorizontalOptions="End" Command="{Binding CookCommand}" />
+                    <Button Grid.Column="3" Text="🛒 Spesa" HorizontalOptions="End" Style="{StaticResource SecondaryButton}" Padding="10,0"
+                            Command="{Binding AddToShoppingCommand}" />
+                    <Button Grid.Column="4" Text="👩‍🍳 Cucina" HorizontalOptions="End" Command="{Binding CookCommand}" />
                 </Grid>
 
                 <!-- Schede -->

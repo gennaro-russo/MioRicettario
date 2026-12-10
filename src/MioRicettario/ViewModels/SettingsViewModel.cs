@@ -1,3 +1,4 @@
+using MioRicettario.Core.Sharing;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MioRicettario.Core.Ai;
@@ -129,6 +130,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             ProviderIndex = (int)_settings.AiProvider;
             ModeIndex = (int)_settings.AiMode;
             await LoadProviderFieldsAsync();
+            UseSharedAi = _settings.UseSharedAi;
+            SharedAiText = SharedAiDescription();
         }
         finally { _loading = false; }
     }
@@ -244,8 +247,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             var info = await _sync.Drive.GetFolderInfoAsync();
-            var owner = info.OwnerEmail is null || info.OwnerEmail == _auth.Email ? "tua" : $"di {info.OwnerName ?? info.OwnerEmail}";
-            SharedFolderText = $"Cartella in uso: {info.Name} ({owner}){(info.CanEdit ? "" : " – sola lettura")}";
+            var mine = info.OwnerEmail is null || string.Equals(info.OwnerEmail, _auth.Email, StringComparison.OrdinalIgnoreCase);
+            SharedFolderText = (mine ? "📗 Ricettario in uso: il tuo" : $"📗 Ricettario in uso: quello di {info.OwnerName ?? info.OwnerEmail}")
+                               + (info.CanEdit ? "" : " (sola lettura)");
             FolderLink = info.Link;
         }
         catch (Exception ex)
@@ -310,25 +314,210 @@ public sealed partial class SettingsViewModel : ObservableObject
         await SignInAsync();
     }
 
-    /// <summary>Invita una persona (es. tua moglie) come Editor della cartella: Google le manda un'email.</summary>
+    /// <summary>
+    /// Invita una persona: condivide la cartella con la sua email (Google le manda un'email),
+    /// pubblica la tua AI per il ricettario e crea un codice di attivazione da mandarle su un altro canale.
+    /// </summary>
     [RelayCommand]
     private async Task InviteAsync()
     {
-        if (!await EnsureGoogleReadyAsync()) return;
-        if (string.IsNullOrWhiteSpace(InviteEmail) || !InviteEmail.Contains('@'))
+        var email = InviteEmail?.Trim() ?? "";
+        if (email.Length == 0 || !email.Contains('@') || email.Contains(' '))
         {
             SharedStatus = "Scrivi l'indirizzo Gmail della persona da invitare.";
             return;
         }
+        if (!await EnsureSharedAccessAsync()) return;
+
         IsBusy = true;
         try
         {
-            await _sync.Drive.ShareFolderAsync(InviteEmail);
-            SharedStatus = $"Invito inviato a {InviteEmail.Trim()}. Sul suo telefono: installa l'app, attiva «Ricettario condiviso» e accedi con Google.";
+            SharedStatus = "Preparo l'invito…";
+            await _sync.Drive.ShareFolderAsync(email);
+            await _sync.PublishSharedSettingsAsync();
+
+            var code = InviteCode.Generate();
+            var payload = new InvitePayload
+            {
+                FolderId = await _sync.Drive.GetCurrentFolderIdAsync(),
+                OwnerName = _settings.GoogleEmail?.Split('@')[0],
+                InvitedEmail = email,
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(14),
+            };
+            await _sync.Drive.WriteNamedFileAsync(InviteCode.FileNameFor(code), InviteCode.Encrypt(payload, code));
             InviteEmail = "";
+            SharedStatus = $"Invito pronto per {email}. Codice: {code} (valido 14 giorni).";
+
+            var send = await Shell.Current.DisplayAlertAsync($"Codice di attivazione: {code}",
+                $"Google ha mandato un'email a {email}: non serve aprirla.\n\n" +
+                "Ora manda il codice su un altro canale (WhatsApp, SMS…). Sul suo telefono: installa MioRicettario, " +
+                "apri Impostazioni → «Ho un codice di invito» e incolla il messaggio. " +
+                "Dovrà accedere con l'account Google " + email + ".",
+                "Invia il codice", "Chiudi");
+            if (send) await Share.Default.RequestAsync(new ShareTextRequest { Title = "Invito a MioRicettario", Text = InviteMessage(code) });
         }
         catch (Exception ex) { SharedStatus = "Invito non riuscito: " + ex.Message; }
         finally { IsBusy = false; }
+    }
+
+    private string InviteMessage(string code)
+    {
+        var lines = new List<string>
+        {
+            "Ti invito nel mio ricettario MioRicettario 🍝",
+            "",
+            "1. Installa l'app: " + UpdateService.LatestApkUrl,
+            "2. Aprila e vai in Impostazioni → «Ho un codice di invito»",
+            "3. Incolla tutto questo messaggio e accedi con il tuo account Google.",
+            "",
+            "Codice: " + code,
+        };
+        if (_settings.EffectiveGoogleClientId is { } clientId) lines.Add("Configurazione: " + clientId);
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Si assicura che l'accesso a Google abbia i permessi del ricettario condiviso (lo rifà se serve).</summary>
+    private async Task<bool> EnsureSharedAccessAsync()
+    {
+        if (!IsGoogleConfigured)
+        {
+            await EnsureGoogleReadyAsync();
+            return false;
+        }
+        if (!_settings.SharedMode)
+        {
+            _settings.SharedMode = true;
+            _settings.DriveFolderId = null;
+            SharedMode = true;
+        }
+        if (!IsSignedIn || _auth.NeedsReconsent)
+        {
+            if (IsSignedIn) await _auth.SignOutAsync();
+            await SignInAsync();
+            await RefreshAccountAsync();
+        }
+        return IsSignedIn && !_auth.NeedsReconsent;
+    }
+
+    /// <summary>
+    /// Attivazione con il codice ricevuto: configura Google (se il messaggio contiene la configurazione),
+    /// fa accedere, trova la cartella condivisa, usa l'AI di chi invita e sincronizza.
+    /// </summary>
+    [RelayCommand]
+    private async Task JoinWithCodeAsync()
+    {
+        var clip = Clipboard.Default.HasText ? await Clipboard.Default.GetTextAsync() : null;
+        var initial = FindCode(clip) is not null ? clip!.Replace("\n", " ") : "";
+        var text = await Shell.Current.DisplayPromptAsync("Codice di invito",
+            "Incolla il messaggio ricevuto o scrivi il codice (es. K7PQ-4M9X).", "Attiva", "Annulla",
+            "XXXX-XXXX", maxLength: 2000, initialValue: initial);
+        if (text is null) return;
+
+        var code = FindCode(text);
+        if (code is null)
+        {
+            await Shell.Current.DisplayAlertAsync("Codice di invito", "Non trovo un codice valido: è fatto di 8 lettere e numeri, es. K7PQ-4M9X.", "OK");
+            return;
+        }
+
+        var clientId = System.Text.RegularExpressions.Regex.Match(text, @"\d+-[a-z0-9]+\.apps\.googleusercontent\.com").Value;
+        if (clientId.Length > 0 && !string.Equals(_settings.EffectiveGoogleClientId, clientId, StringComparison.OrdinalIgnoreCase)
+            && !GoogleOAuthConfig.IsConfigured)
+        {
+            if (IsSignedIn) await _auth.SignOutAsync();
+            _settings.GoogleClientId = clientId;
+            GoogleClientIdText = clientId;
+            IsGoogleConfigured = true;
+        }
+
+        if (!await EnsureSharedAccessAsync())
+        {
+            SharedStatus = "Per attivare il codice devi accedere a Google.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            SharedStatus = "Cerco l'invito…";
+            var fileName = InviteCode.FileNameFor(code);
+            InvitePayload? invite = null;
+            string? folderId = null;
+            foreach (var id in await _sync.Drive.FindSharedFolderIdsAsync())
+            {
+                var json = await _sync.Drive.ReadNamedFileAsync(fileName, id);
+                if (json is null) continue;
+                invite = InviteCode.Decrypt(json, code);
+                folderId = id;
+                if (invite is not null) break;
+            }
+
+            if (invite is null || folderId is null)
+            {
+                SharedStatus = "Invito non trovato.";
+                await Shell.Current.DisplayAlertAsync("Invito non trovato",
+                    $"Hai fatto l'accesso come {_settings.GoogleEmail}. L'invito deve essere stato fatto proprio per questo indirizzo " +
+                    "e non deve essere scaduto (vale 14 giorni). Controlla l'indirizzo con chi ti ha invitato, oppure chiedigli un nuovo codice.", "OK");
+                return;
+            }
+            if (invite.ExpiresAtUtc < DateTime.UtcNow)
+            {
+                await Shell.Current.DisplayAlertAsync("Invito scaduto", "Questo codice è scaduto: chiedi un nuovo invito.", "OK");
+                return;
+            }
+
+            var info = await _sync.Drive.UseFolderAsync(folderId);
+            var shared = await _sync.ApplySharedSettingsAsync(folderId: folderId);
+            await _sync.Drive.DeleteNamedFileAsync(fileName, folderId);
+            await LoadProviderFieldsFromSettingsAsync();
+
+            var owner = invite.OwnerName ?? info.OwnerName ?? info.OwnerEmail;
+            SharedStatus = $"Sei nel ricettario di {owner}. Sincronizzo…";
+            await _sync.SyncNowAsync();
+            await RefreshSharedInfoAsync();
+            await Shell.Current.DisplayAlertAsync("Fatto!",
+                $"Ora condividi il ricettario di {owner}: ricette e lista della spesa." +
+                (shared?.HasAi == true && _settings.UseSharedAi ? $"\nUsi anche la sua AI ({shared.AiProvider})." : ""), "OK");
+        }
+        catch (Exception ex) { SharedStatus = "Attivazione non riuscita: " + ex.Message; }
+        finally { IsBusy = false; }
+    }
+
+    private static string? FindCode(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"\b[A-Za-z2-9]{4}[-\s]?[A-Za-z2-9]{4}\b");
+        return m.Success ? InviteCode.Normalize(m.Value) : InviteCode.Normalize(text);
+    }
+
+    /// <summary>Usare l'AI di chi ha invitato (chiave e modello arrivano dal ricettario condiviso).</summary>
+    [ObservableProperty] public partial bool UseSharedAi { get; set; }
+    [ObservableProperty] public partial bool ShowSharedAdvanced { get; set; }
+    [ObservableProperty] public partial string? SharedAiText { get; set; }
+
+    partial void OnUseSharedAiChanged(bool value)
+    {
+        if (_loading) return;
+        _settings.UseSharedAi = value;
+        if (!value) _settings.SharedAiOwner = null;
+        _settings.LastSharedSettingsJson = null; // alla prossima sync riapplica se riattivato
+        SharedAiText = SharedAiDescription();
+    }
+
+    private string? SharedAiDescription() => _settings.SharedAiOwner is { } o && _settings.UseSharedAi
+        ? $"Stai usando l'AI di {o}: chiave e modello arrivano dal ricettario condiviso." : null;
+
+    private async Task LoadProviderFieldsFromSettingsAsync()
+    {
+        _loading = true;
+        try
+        {
+            ProviderIndex = (int)_settings.AiProvider;
+            ModeIndex = (int)_settings.AiMode;
+            await LoadProviderFieldsAsync();
+            SharedAiText = SharedAiDescription();
+        }
+        finally { _loading = false; }
     }
 
     /// <summary>Usa la cartella condivisa da un'altra persona, incollandone il link.</summary>
@@ -369,6 +558,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         await _settings.SetAiKeyAsync(provider, ApiKey);
         _settings.AiModel = Model?.Trim() ?? "";
         AiTestResult = "Impostazioni AI salvate.";
+        // Se possiedi un ricettario condiviso, la sincronizzazione aggiorna l'AI anche per chi hai invitato.
+        if (_settings.SharedMode) _ = _sync.TrySyncInBackgroundAsync();
     }
 
     [RelayCommand]

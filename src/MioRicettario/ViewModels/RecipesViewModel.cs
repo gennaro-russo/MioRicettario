@@ -1,3 +1,4 @@
+using MioRicettario.Core.Shopping;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -104,8 +105,12 @@ public sealed partial class RecipesViewModel : ObservableObject
     [ObservableProperty]
     public partial string SelectionText { get; set; } = "";
 
-    public RecipesViewModel(RecipeRepository repository, SyncService sync, GoogleAuthService auth, SettingsService settings)
+    private readonly ShoppingRepository _shopping;
+
+    public RecipesViewModel(RecipeRepository repository, SyncService sync, GoogleAuthService auth, SettingsService settings,
+        ShoppingRepository shopping)
     {
+        _shopping = shopping;
         _repository = repository;
         _sync = sync;
         _auth = auth;
@@ -282,11 +287,12 @@ public sealed partial class RecipesViewModel : ObservableObject
 
         const string course = "Aggiungi portata";
         const string removeCourse = "Togli portata";
+        const string shoppingList = "🛒 Aggiungi alla spesa";
         const string diet = "Imposta tipologia";
         const string addTag = "Aggiungi etichetta";
         const string removeTag = "Togli etichetta";
         const string delete = "Elimina";
-        var action = await Shell.Current.DisplayActionSheetAsync($"{selected.Count} ricette", "Annulla", delete, course, removeCourse, diet, addTag, removeTag);
+        var action = await Shell.Current.DisplayActionSheetAsync($"{selected.Count} ricette", "Annulla", delete, shoppingList, course, removeCourse, diet, addTag, removeTag);
 
         switch (action)
         {
@@ -296,6 +302,17 @@ public sealed partial class RecipesViewModel : ObservableObject
                 if (string.IsNullOrEmpty(value)) return;
                 await ApplyAsync(selected, r => r.SetCategories(r.Categories.Append(value)));
                 break;
+            }
+            case shoppingList:
+            {
+                var items = selected.SelectMany(r => ShoppingListBuilder.FromRecipe(r)).ToList();
+                await _shopping.AddAsync(items);
+                IsSelecting = false;
+                await LoadAsync();
+                if (await Shell.Current.DisplayAlertAsync("Lista della spesa",
+                        $"Aggiunti gli ingredienti di {selected.Count} ricette (le cose uguali sono state sommate).", "Apri la lista", "OK"))
+                    await Shell.Current.GoToAsync("//shopping");
+                return;
             }
             case removeCourse:
             {

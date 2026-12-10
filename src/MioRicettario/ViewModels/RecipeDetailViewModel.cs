@@ -1,3 +1,4 @@
+using MioRicettario.Core.Shopping;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -42,7 +43,7 @@ public sealed record PartView(string Title, List<IngredientItem> Ingredients, Li
 }
 
 public sealed partial class RecipeDetailViewModel(RecipeRepository repository, RecipeShareService shareService, RecipeRefreshService refresher,
-    PhotoService photos)
+    PhotoService photos, ShoppingRepository shopping)
     : ObservableObject, IQueryAttributable
 {
     private Guid _id;
@@ -152,6 +153,40 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         if (!HasParts && SelectedTab == 3) SelectedTab = 0;
 
         if (videoChanged) VideoChanged?.Invoke(this, VideoPresenter.For(recipe));
+    }
+
+    /// <summary>Mette nella lista della spesa gli ingredienti per le porzioni scelte (e, se vuoi, quelli delle ricette collegate).</summary>
+    [RelayCommand]
+    private async Task AddToShoppingAsync()
+    {
+        if (Recipe is null) return;
+        var items = ShoppingListBuilder.FromRecipe(Recipe, Servings > 0 ? Servings : null);
+        var titles = new List<string> { Recipe.Title };
+
+        if (LinkedRecipes.Count > 0)
+        {
+            var names = string.Join(", ", LinkedRecipes.Select(l => l.Title));
+            if (await Shell.Current.DisplayAlertAsync("Lista della spesa", $"Aggiungo anche gli ingredienti delle ricette collegate ({names})?", "Sì", "No"))
+            {
+                foreach (var link in LinkedRecipes)
+                    if (await repository.GetAsync(link.Id) is { IsDeleted: false } linked)
+                    {
+                        items.AddRange(ShoppingListBuilder.FromRecipe(linked));
+                        titles.Add(linked.Title);
+                    }
+            }
+        }
+
+        if (items.Count == 0)
+        {
+            await Shell.Current.DisplayAlertAsync("Lista della spesa", "Questa ricetta non ha ingredienti da aggiungere.", "OK");
+            return;
+        }
+        await shopping.AddAsync(items);
+        var go = await Shell.Current.DisplayAlertAsync("Lista della spesa",
+            $"Aggiunti {items.Count} ingredienti di {string.Join(", ", titles)}. Le cose già presenti sono state sommate.\nTogli dalla lista quello che hai già in casa.",
+            "Apri la lista", "OK");
+        if (go) await Shell.Current.GoToAsync("//shopping");
     }
 
     private async Task RebuildLinksAsync()

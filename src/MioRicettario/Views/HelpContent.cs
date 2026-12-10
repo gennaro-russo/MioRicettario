@@ -22,7 +22,8 @@ internal static class HelpContent
 <h1>Guida di MioRicettario</h1>
 <div class="toc">
   <a href="#google">1. Collegare Google Drive (sincronizzazione)</a>
-  <a href="#condiviso">2. Ricettario condiviso con un'altra persona</a>
+  <a href="#condiviso">2. Ricettario di famiglia (codice di invito)</a>
+  <a href="#spesa">Lista della spesa e dettatura</a>
   <a href="#ai">3. Lettura con l'AI (facoltativa)</a>
   <a href="#social">4. Instagram e Facebook</a>
   <a href="#whatsapp">5. Ricette da una chat WhatsApp</a>
@@ -48,14 +49,30 @@ internal static class HelpContent
 </ol>
 <div class="box">Se dopo l'accesso Google non torna nell'app, inserisci l'ID nel codice: nel file <code>src/MioRicettario/GoogleOAuthConfig.cs</code> scrivi la parte prima di <code>.apps.googleusercontent.com</code> al posto di <code>inserisci-qui-il-tuo-client-id</code> e ricompila. Il Client ID di tipo iOS non è un dato segreto.</div>
 
-<h2 id="condiviso">2. Ricettario condiviso</h2>
+<h2 id="condiviso">2. Ricettario di famiglia</h2>
+<p>Due persone usano lo stesso ricettario e la stessa lista della spesa, ognuna con il suo account Google. Chi viene invitato usa il Google Drive e l'AI di chi invita.</p>
+<p><b>Chi invita</b> (una volta sola: ambito <code>.../auth/drive</code> aggiunto come al punto 4 qui sopra):</p>
 <ol>
-  <li>Assicurati di aver aggiunto l'ambito <code>.../auth/drive</code> (punto 4 qui sopra).</li>
-  <li>Su <b>entrambi</b> i telefoni: Impostazioni → <b>Ricettario condiviso</b> → attiva, poi <b>Accedi di nuovo a Google</b>.</li>
-  <li>Google mostra «Google non ha verificato questa app»: tocca <b>Avanzate → Vai a MioRicettario</b> (è la tua app, è normale).</li>
-  <li>Chi ha già le ricette scrive il Gmail dell'altra persona in <b>Invita</b> e preme <b>Invita come Editor</b>.</li>
-  <li>L'altra persona accede con il suo account: la cartella condivisa viene trovata da sola. Altrimenti incolla il link ricevuto in <b>Unisciti</b> e premi <b>Usa questa cartella</b>.</li>
+  <li>Impostazioni → <b>Ricettario di famiglia</b> → scrivi il Gmail dell'altra persona → <b>Crea invito e codice</b>.</li>
+  <li>Se l'app lo chiede, accedi di nuovo a Google e accetta l'avviso «app non verificata» (<b>Avanzate → Vai a MioRicettario</b>).</li>
+  <li>Tocca <b>Invia il codice</b> e mandalo su WhatsApp o SMS. Il codice vale 14 giorni.</li>
 </ol>
+<p><b>Chi è invitato</b>:</p>
+<ol>
+  <li>Installa l'app dal link nel messaggio.</li>
+  <li>Copia il messaggio ricevuto, poi Impostazioni → <b>🔑 Ho un codice di invito</b>: il messaggio viene incollato da solo. Tocca <b>Attiva</b>.</li>
+  <li>Accedi con l'account Google a cui è arrivato l'invito. Fine: ricette, lista della spesa e AI sono quelle di chi ti ha invitato.</li>
+</ol>
+<p>Se non vuoi usare l'AI di chi ti ha invitato, in <b>Lettura ricette con l'AI</b> spegni «Usa l'AI di chi mi ha invitato» e inserisci la tua chiave.</p>
+
+<h2 id="spesa">Lista della spesa</h2>
+<ul>
+  <li>In una ricetta tocca <b>🛒 Spesa</b>: gli ingredienti vengono aggiunti per le porzioni scelte, sommando quelli già in lista (es. 300 g + 200 g di farina = 500 g).</li>
+  <li>Dall'elenco ricette: <b>☑ Seleziona</b>, scegli più ricette e <b>Azioni → 🛒 Aggiungi alla spesa</b>.</li>
+  <li>Nella scheda <b>Spesa</b> scrivi altre cose (anche più insieme: «latte, 2 kg patate, pane») o tocca <b>🎤</b> e parla: «aggiungi due litri di latte, il pane e mezzo chilo di macinato».</li>
+  <li>Tenendo premuta l'icona dell'app trovi <b>🎤 Spesa a voce</b>: puoi trascinarla sulla schermata Home.</li>
+  <li>Tocca una voce per spuntarla; dal menu ⋮ togli le voci spuntate o svuota la lista. Con il ricettario di famiglia la lista è la stessa sui due telefoni.</li>
+</ul>
 
 <h2 id="ai">3. Lettura con l'AI</h2>
 <p>Senza AI l'app usa regole gratuite. L'AI legge meglio le didascalie scritte in modo libero.</p>

@@ -22,6 +22,7 @@ public sealed class UpdateService(HttpClient http)
 {
     public const string ManifestUrl = "https://gennaro-russo.github.io/MioRicettario/update/latest.json";
     public const string ReleasesPage = "https://gennaro-russo.github.io/MioRicettario/";
+    public const string LatestApkUrl = "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk";
 
     private bool _askedThisSession;
 

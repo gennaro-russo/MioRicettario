@@ -1,3 +1,6 @@
+using MioRicettario.Core.Ai;
+using MioRicettario.Core.Sharing;
+using MioRicettario.Core.Shopping;
 using MioRicettario.Core.Sync;
 
 namespace MioRicettario.Services;
@@ -9,6 +12,7 @@ public sealed class SyncService
     private readonly GoogleAuthService _auth;
     private readonly SettingsService _settings;
     private readonly SyncEngine _engine;
+    private readonly ShoppingRepository _shopping;
 
     /// <summary>Accesso diretto a Drive per la gestione della cartella condivisa.</summary>
     public GoogleDriveRemote Drive { get; }
@@ -20,8 +24,10 @@ public sealed class SyncService
 
     public bool IsSyncing { get; private set; }
 
-    public SyncService(RecipeRepository repository, GoogleAuthService auth, SettingsService settings, HttpClient http)
+    public SyncService(RecipeRepository repository, GoogleAuthService auth, SettingsService settings, HttpClient http,
+        ShoppingRepository shopping)
     {
+        _shopping = shopping;
         _repository = repository;
         _auth = auth;
         _settings = settings;
@@ -32,6 +38,7 @@ public sealed class SyncService
         _engine = new SyncEngine(repository, Drive);
 
         _repository.Changed += (_, _) => ScheduleAutoSync();
+        _shopping.Changed += (_, _) => { if (!_shopping.LastChangeFromSync) ScheduleAutoSync(); };
     }
 
     public async Task<SyncReport> SyncNowAsync(CancellationToken ct = default)
@@ -51,6 +58,8 @@ public sealed class SyncService
             if (_settings.SharedMode && await Drive.SwitchToSharedFolderIfAvailableAsync(ct))
                 StatusChanged?.Invoke(this, "Trovato il ricettario condiviso: sincronizzo con quello…");
             var report = await _engine.SyncAsync(ct);
+            await SyncShoppingListAsync(ct);
+            await SyncSharedSettingsAsync(ct);
             _settings.LastSyncUtc = DateTime.UtcNow;
             StatusChanged?.Invoke(this, report.ToString());
             return report;
@@ -81,6 +90,76 @@ public sealed class SyncService
         {
             // L'errore è già comunicato tramite StatusChanged.
         }
+    }
+
+    /// <summary>Lista della spesa: un solo file nella cartella, unito voce per voce (vince la modifica più recente).</summary>
+    private async Task SyncShoppingListAsync(CancellationToken ct)
+    {
+        try
+        {
+            var remoteJson = await Drive.ReadNamedFileAsync(ShoppingListSync.FileName, ct: ct);
+            var local = await _shopping.GetAllForSyncAsync();
+            var merged = ShoppingListSync.Merge(local, ShoppingListSync.Deserialize(remoteJson));
+            var mergedJson = ShoppingListSync.Serialize(merged);
+            if (mergedJson != ShoppingListSync.Serialize(local)) await _shopping.ReplaceFromSyncAsync(merged);
+            if (mergedJson != remoteJson) await Drive.WriteNamedFileAsync(ShoppingListSync.FileName, mergedJson, ct: ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusChanged?.Invoke(this, "Lista della spesa non sincronizzata: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Ricettario condiviso: chi possiede la cartella pubblica la propria AI nel file delle impostazioni condivise;
+    /// chi è stato invitato la legge e la usa (se non l'ha disattivato).
+    /// </summary>
+    private async Task SyncSharedSettingsAsync(CancellationToken ct)
+    {
+        if (!_settings.SharedMode) return;
+        try
+        {
+            var folder = await Drive.GetFolderInfoAsync(ct);
+            var mine = string.IsNullOrEmpty(folder.OwnerEmail) ||
+                       string.Equals(folder.OwnerEmail, _settings.GoogleEmail, StringComparison.OrdinalIgnoreCase);
+            if (mine) await PublishSharedSettingsAsync(ct);
+            else await ApplySharedSettingsAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Non blocca la sincronizzazione delle ricette.
+            StatusChanged?.Invoke(this, "Impostazioni condivise non aggiornate: " + ex.Message);
+        }
+    }
+
+    /// <summary>Scrive (solo se cambiate) le impostazioni AI di chi possiede il ricettario condiviso.</summary>
+    public async Task PublishSharedSettingsAsync(CancellationToken ct = default)
+    {
+        var ai = await _settings.GetAiSettingsAsync();
+        var name = _settings.GoogleEmail?.Split('@')[0];
+        var shared = SharedSettings.FromAi(ai, name, _settings.GoogleEmail);
+        shared.UpdatedAtUtc = default; // non conta per il confronto
+        var json = shared.ToJson();
+        if (json == _settings.LastSharedSettingsJson) return;
+        await Drive.WriteNamedFileAsync(SharedSettings.FileName, json, ct: ct);
+        _settings.LastSharedSettingsJson = json;
+    }
+
+    /// <summary>Legge le impostazioni di chi ha invitato e, se diverse, le applica. Restituisce le impostazioni lette.</summary>
+    public async Task<SharedSettings?> ApplySharedSettingsAsync(CancellationToken ct = default, string? folderId = null)
+    {
+        var json = await Drive.ReadNamedFileAsync(SharedSettings.FileName, folderId, ct);
+        var shared = SharedSettings.FromJson(json);
+        if (shared is null || !_settings.UseSharedAi || !shared.HasAi) return shared;
+        if (json == _settings.LastSharedSettingsJson && _settings.SharedAiOwner is not null) return shared;
+
+        _settings.AiProvider = shared.AiProvider;
+        _settings.AiMode = shared.AiMode;
+        _settings.AiModel = shared.AiModel ?? "";
+        await _settings.SetAiKeyAsync(shared.AiProvider, shared.AiKey ?? "");
+        _settings.SharedAiOwner = shared.OwnerName ?? shared.OwnerEmail ?? "chi ti ha invitato";
+        _settings.LastSharedSettingsJson = json;
+        return shared;
     }
 
     private void ScheduleAutoSync()

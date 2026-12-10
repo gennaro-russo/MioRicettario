@@ -1,7 +1,7 @@
 namespace MioRicettario.Services;
 
 /// <summary>Contenuto ricevuto dal menu Condividi: un testo/link oppure un file (es. export di una chat WhatsApp).</summary>
-public sealed record SharedPayload(string? Text, string? FilePath);
+public sealed record SharedPayload(string? Text, string? FilePath, bool OpenShopping = false, bool ShoppingVoice = false);
 
 /// <summary>
 /// Riceve ciò che viene condiviso dal menu "Condividi" di Android (MainActivity) e lo passa all'interfaccia.
@@ -19,6 +19,9 @@ public static class SharedLinkService
     }
 
     public static void PublishFile(string path) => Deliver(new SharedPayload(null, path));
+
+    /// <summary>Scorciatoia dall'icona: apre la lista della spesa (ed eventualmente la dettatura).</summary>
+    public static void PublishShopping(bool voice) => Deliver(new SharedPayload(null, null, OpenShopping: true, ShoppingVoice: voice));
 
     private static void Deliver(SharedPayload payload)
     {

@@ -62,6 +62,17 @@ public partial class AppShell : Shell
     {
         try
         {
+            if (payload.OpenShopping)
+            {
+                await GoToAsync("//shopping");
+                if (payload.ShoppingVoice)
+                {
+                    var vm = IPlatformApplication.Current!.Services.GetRequiredService<ViewModels.ShoppingListViewModel>();
+                    await Task.Delay(400); // lascio comparire la pagina prima della finestra "Parla ora"
+                    if (vm.VoiceCommand.CanExecute(null)) await vm.VoiceCommand.ExecuteAsync(null);
+                }
+                return;
+            }
             if (payload.FilePath is not null && await TryImportRecipeFileAsync(payload.FilePath))
                 return;
             if (payload.FilePath is not null)

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             x:Class="MioRicettario.Views.ShoppingListPage"
+             x:DataType="vm:ShoppingListViewModel"
+             Title="Lista della spesa">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Condividi" IconImageSource="{FontImageSource Glyph='⤴', Size=22, Color=White}" Command="{Binding ShareCommand}" />
+        <ToolbarItem Text="Togli le voci spuntate" Order="Secondary" Command="{Binding ClearCheckedCommand}" />
+        <ToolbarItem Text="Svuota la lista" Order="Secondary" Command="{Binding ClearAllCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- Aggiunta veloce: scrivendo o a voce -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Padding="12,10,12,4">
+            <Entry Text="{Binding NewItemText}" Placeholder="Aggiungi… (es. latte, 2 kg patate)"
+                   ReturnType="Done" ReturnCommand="{Binding AddCommand}" />
+            <Button Grid.Column="1" Text="+" FontSize="22" WidthRequest="48" Padding="0" Command="{Binding AddCommand}" />
+            <Button Grid.Column="2" Text="🎤" FontSize="20" WidthRequest="56" Padding="0"
+                    Style="{StaticResource SecondaryButton}" Command="{Binding VoiceCommand}" />
+        </Grid>
+        <Label Grid.Row="1" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="16,0,16,4"
+               IsVisible="{Binding Summary, Converter={StaticResource NotEmpty}}" />
+
+        <RefreshView Grid.Row="2" Command="{Binding RefreshCommand}">
+            <CollectionView ItemsSource="{Binding Groups}" IsGrouped="True" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="32" Spacing="10" VerticalOptions="Center">
+                        <Label Text="🛒" FontSize="48" HorizontalOptions="Center" />
+                        <Label Text="La lista è vuota" FontAttributes="Bold" HorizontalOptions="Center" />
+                        <Label Style="{StaticResource Muted}" HorizontalTextAlignment="Center"
+                               Text="Apri una ricetta e tocca «🛒 Alla spesa», oppure scrivi o detta qui sopra quello che ti serve. Con il ricettario di famiglia la lista è la stessa su tutti e due i telefoni." />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+                <CollectionView.GroupHeaderTemplate>
+                    <DataTemplate x:DataType="vm:ShoppingGroup">
+                        <Label Text="{Binding Name}" Style="{StaticResource SectionTitle}" Margin="16,12,16,2" />
+                    </DataTemplate>
+                </CollectionView.GroupHeaderTemplate>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ShoppingRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Padding="8,2,4,2" ColumnSpacing="4">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleCommand, Source={RelativeSource AncestorType={x:Type vm:ShoppingListViewModel}}, x:DataType=vm:ShoppingListViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Grid.GestureRecognizers>
+                            <CheckBox IsChecked="{Binding IsChecked, Mode=OneWay}" InputTransparent="True" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="0">
+                                <Label FontSize="16">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding Name}" />
+                                            <Span Text="  " />
+                                            <Span Text="{Binding Quantity}" FontAttributes="Bold" TextColor="{StaticResource Primary}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsChecked}" Value="True">
+                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                            <Setter Property="Opacity" Value="0.5" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Style="{StaticResource Muted}" FontSize="12" />
+                            </VerticalStackLayout>
+                            <HorizontalStackLayout Grid.Column="2" VerticalOptions="Center">
+                                <Button Text="✎" Style="{StaticResource FlatButton}" Padding="8,0" WidthRequest="40"
+                                        Command="{Binding EditCommand, Source={RelativeSource AncestorType={x:Type vm:ShoppingListViewModel}}, x:DataType=vm:ShoppingListViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                <Button Text="✕" Style="{StaticResource FlatButton}" Padding="8,0" WidthRequest="40"
+                                        Command="{Binding DeleteCommand, Source={RelativeSource AncestorType={x:Type vm:ShoppingListViewModel}}, x:DataType=vm:ShoppingListViewModel}"
+                                        CommandParameter="{Binding .}" />
+                            </HorizontalStackLayout>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

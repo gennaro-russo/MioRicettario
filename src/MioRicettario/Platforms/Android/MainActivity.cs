@@ -35,10 +35,47 @@ namespace MioRicettario;
     Label = "Apri con MioRicettario")]
 public class MainActivity : MauiAppCompatActivity
 {
+    public const string ActionShopping = "com.gennaro.mioricettario.SPESA";
+    public const string ActionShoppingVoice = "com.gennaro.mioricettario.SPESA_VOCE";
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        RegisterShortcuts();
         if (savedInstanceState is null) HandleIntent(Intent);
+    }
+
+    /// <summary>Scorciatoie tenendo premuta l'icona dell'app: "Spesa a voce" e "Lista della spesa".</summary>
+    private void RegisterShortcuts()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(25)) return;
+        try
+        {
+            var manager = (ShortcutManager?)GetSystemService(ShortcutService);
+            if (manager is null) return;
+            ShortcutInfo Make(string id, string shortLabel, string longLabel, string action) =>
+                new ShortcutInfo.Builder(this, id)
+                    .SetShortLabel(shortLabel)
+                    .SetLongLabel(longLabel)
+                    .SetIcon(Android.Graphics.Drawables.Icon.CreateWithResource(this, Resource.Mipmap.appicon))
+                    .SetIntent(new Intent(action, null, this, typeof(MainActivity)))
+                    .Build();
+            manager.SetDynamicShortcuts(
+            [
+                Make("spesa_voce", "🎤 Spesa a voce", "Aggiungi alla spesa a voce", ActionShoppingVoice),
+                Make("spesa", "🛒 Lista della spesa", "Apri la lista della spesa", ActionShopping),
+            ]);
+        }
+        catch (Exception)
+        {
+            // Le scorciatoie sono un extra: se il launcher non le supporta, pazienza.
+        }
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        MioRicettario.Platforms.Droid.SpeechInput.OnResult(requestCode, resultCode, data);
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -49,6 +86,13 @@ public class MainActivity : MauiAppCompatActivity
 
     private void HandleIntent(Intent? intent)
     {
+        if (intent?.Action is ActionShopping or ActionShoppingVoice)
+        {
+            SharedLinkService.PublishShopping(intent.Action == ActionShoppingVoice);
+            intent.SetAction(Intent.ActionMain);
+            return;
+        }
+
         // Apertura di un file .json (es. ricetta ricevuta su WhatsApp e toccata).
         if (intent?.Action == Intent.ActionView && intent.Data is { } data && data.Scheme is "content" or "file")
         {

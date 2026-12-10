@@ -39,35 +39,42 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Ricettario condiviso -->
-            <Label Text="Ricettario condiviso" Style="{StaticResource SectionTitle}" />
+            <!-- Ricettario di famiglia (condiviso) -->
+            <Label Text="Ricettario di famiglia" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
                     <Label Style="{StaticResource Muted}"
-                           Text="Per usare lo stesso ricettario in due (ognuno con il suo account Google) e aggiungere ricette entrambi. Va attivato su tutti e due i telefoni; serve l'accesso completo a Drive e Google mostrerà l'avviso «app non verificata»." />
-                    <Button Text="📖 Guida al ricettario condiviso" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
-                            Command="{Binding OpenHelpCommand}" CommandParameter="condiviso" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Ricettario condiviso" VerticalOptions="Center" FontAttributes="Bold" />
-                        <Switch Grid.Column="1" IsToggled="{Binding SharedMode}" />
-                    </Grid>
+                           Text="Condividi ricette e lista della spesa con un'altra persona. Chi viene invitato usa il tuo Google Drive e la tua AI: non deve configurare niente." />
+                    <Label Text="{Binding SharedFolderText}" IsVisible="{Binding SharedFolderText, Converter={StaticResource NotEmpty}}" FontAttributes="Bold" />
+
+                    <Button Text="🔑 Ho un codice di invito" Command="{Binding JoinWithCodeCommand}" />
+
+                    <Label Text="Invita una persona" FontAttributes="Bold" Margin="0,8,0,0" />
+                    <Label Style="{StaticResource Muted}" Text="Scrivi il suo indirizzo Gmail: l'app crea un codice di attivazione da mandarle su WhatsApp o SMS." />
+                    <Entry Text="{Binding InviteEmail}" Placeholder="nome@gmail.com" Keyboard="Email" />
+                    <Button Text="Crea invito e codice" Style="{StaticResource SecondaryButton}" Command="{Binding InviteCommand}" />
+
                     <Button Text="Accedi di nuovo a Google" IsVisible="{Binding NeedsReconsent}" Command="{Binding ReconsentCommand}" />
-                    <VerticalStackLayout Spacing="8" IsVisible="{Binding SharedMode}">
-                        <Label Text="{Binding SharedFolderText}" IsVisible="{Binding SharedFolderText, Converter={StaticResource NotEmpty}}" />
+                    <Label Text="{Binding SharedStatus}" IsVisible="{Binding SharedStatus, Converter={StaticResource NotEmpty}}" />
 
-                        <Label Text="Invita (chi ha creato il ricettario)" FontAttributes="Bold" Margin="0,6,0,0" />
-                        <Entry Text="{Binding InviteEmail}" Placeholder="Indirizzo Gmail, es. nome@gmail.com" Keyboard="Email" />
-                        <Button Text="Invita come Editor" Command="{Binding InviteCommand}" />
-
-                        <Label Text="Unisciti (chi è stato invitato)" FontAttributes="Bold" Margin="0,6,0,0" />
-                        <Label Style="{StaticResource Muted}" Text="Di solito la cartella condivisa viene trovata da sola dopo l'accesso. Altrimenti incolla qui il link ricevuto." />
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                        <Label Text="Opzioni avanzate" VerticalOptions="Center" Style="{StaticResource Muted}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding ShowSharedAdvanced}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowSharedAdvanced}">
+                        <Button Text="📖 Guida al ricettario condiviso" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                                Command="{Binding OpenHelpCommand}" CommandParameter="condiviso" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Ricettario condiviso attivo" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding SharedMode}" />
+                        </Grid>
+                        <Label Style="{StaticResource Muted}" Text="Link della cartella Drive, se il codice non funziona:" />
                         <Entry Text="{Binding FolderLink}" Placeholder="https://drive.google.com/drive/folders/…" Keyboard="Url" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Grid.Column="0" Text="Condividi link" Style="{StaticResource SecondaryButton}" Command="{Binding ShareFolderLinkCommand}" />
                             <Button Grid.Column="1" Text="Usa questa cartella" Command="{Binding UseFolderLinkCommand}" />
                         </Grid>
                     </VerticalStackLayout>
-                    <Label Text="{Binding SharedStatus}" IsVisible="{Binding SharedStatus, Converter={StaticResource NotEmpty}}" />
                 </VerticalStackLayout>
             </Border>
 
@@ -77,6 +84,11 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Senza AI l'app usa regole semplici, gratis. L'AI legge meglio le didascalie scritte in modo libero: paghi a consumo (pochi centesimi), oppure niente con il livello gratuito di Gemini."
                            Style="{StaticResource Muted}" />
+                    <Label Text="{Binding SharedAiText}" IsVisible="{Binding SharedAiText, Converter={StaticResource NotEmpty}}" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Usa l'AI di chi mi ha invitato" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding UseSharedAi}" />
+                    </Grid>
                     <Picker Title="Servizio" ItemsSource="{Binding Providers}" SelectedIndex="{Binding ProviderIndex}" />
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding IsAiEnabled}">
                         <Picker Title="Quando usarla" ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" />

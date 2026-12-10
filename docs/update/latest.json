@@ -1,7 +1,7 @@
 {
-  "version": "1.6.0",
-  "build": 8,
+  "version": "1.7.0",
+  "build": 9,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "a255c50c255e401062a698811922a66ebf6cbac856d43ec0cf7b39a180cbd006",
-  "notes": "Aggiornamento automatico dall'app; ricette in più portate; filtri che si tolgono con un secondo tocco; ricette collegate; ricettario condiviso più affidabile."
+  "sha256": "9d8269a1aa339a572861b16d89cad6030eaa9abd5ec0b67f86ee4e66a34f8c84",
+  "notes": "Lista della spesa con dettatura vocale (🎤); ingredienti delle ricette nella lista con un tocco; ricettario di famiglia con codice di invito: chi è invitato usa il tuo Drive e la tua AI."
 }
