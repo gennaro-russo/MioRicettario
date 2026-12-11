@@ -29,13 +29,32 @@ public partial class RecipeDetailPage : ContentPage
         SizeChanged += (_, _) => UpdateLayout(force: false);
     }
 
+    private bool _fullscreen;
+
     /// <summary>Indietro con il video a tutto schermo: esce dal tutto schermo invece di chiudere la ricetta.</summary>
     protected override bool OnBackButtonPressed()
     {
 #if ANDROID
         if (Platforms.Droid.FullscreenChromeClient.ExitFullscreen()) return true;
 #endif
+        if (_fullscreen) { SetFullscreen(false); return true; }
         return base.OnBackButtonPressed();
+    }
+
+    private void OnFullscreenClicked(object? sender, EventArgs e) => SetFullscreen(!_fullscreen);
+
+    /// <summary>Video a tutto schermo: niente barre, niente testo, il telefono si può ruotare.</summary>
+    private void SetFullscreen(bool on)
+    {
+        _fullscreen = on;
+        Shell.SetNavBarIsVisible(this, !on);
+        Shell.SetTabBarIsVisible(this, !on);
+        ContentArea.IsVisible = !on;
+        FullscreenButton.Text = on ? "✕" : "⛶";
+#if ANDROID
+        Platforms.Droid.FullscreenChromeClient.SetImmersive(on);
+#endif
+        UpdateLayout(force: true);
     }
 
     protected override async void OnAppearing()
@@ -48,6 +67,7 @@ public partial class RecipeDetailPage : ContentPage
     protected override async void OnDisappearing()
     {
         base.OnDisappearing();
+        if (_fullscreen) SetFullscreen(false);
         _reader.Detach(ReaderWebView);
         // Metto in pausa il video quando si passa ad un'altra pagina (es. modalità cucina).
         try { await VideoView.EvaluateJavaScriptAsync("document.querySelectorAll('video').forEach(function(v){v.pause();})"); }
@@ -89,6 +109,12 @@ public partial class RecipeDetailPage : ContentPage
 
         Root.RowDefinitions.Clear();
         Root.ColumnDefinitions.Clear();
+
+        if (_fullscreen && showVideo)
+        {
+            Grid.SetRow(VideoArea, 0); Grid.SetColumn(VideoArea, 0);
+            return;
+        }
 
         if (!showVideo)
         {

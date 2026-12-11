@@ -1,7 +1,7 @@
 {
-  "version": "1.8.1",
-  "build": 13,
+  "version": "1.8.2",
+  "build": 14,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "9e04696e4038cd3fcd5bfefde4b81611748fcd15e322912fc4a73690909d94dc",
-  "notes": "Video a tutto schermo (pulsante ⛶ o doppio tocco, si può ruotare il telefono). Condividi l'app su WhatsApp da Impostazioni o dal menu ⋮ dell'elenco ricette."
+  "sha256": "939bd84d9dfd28e8b70e879fa2b83d648483f4464700b4ee0d636980cb99b532",
+  "notes": "Pulsante ⛶ sempre visibile sul video (anche Instagram e Facebook) per vederlo a tutto schermo; ✕ o Indietro per tornare alla ricetta."
 }

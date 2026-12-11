@@ -61,6 +61,29 @@ public sealed class FullscreenChromeClient(IWebViewHandler handler) : MauiWebChr
         if (_active == this) _active = null;
     }
 
+    private static ScreenOrientation? _pageOrientation;
+
+    /// <summary>Tutto schermo della pagina (pulsante ⛶ dell'app): nasconde le barre di sistema e sblocca la rotazione.</summary>
+    public static void SetImmersive(bool on)
+    {
+        var activity = Platform.CurrentActivity;
+        if (activity?.Window is null) return;
+        var insets = WindowCompat.GetInsetsController(activity.Window, activity.Window.DecorView);
+        if (on)
+        {
+            insets.SystemBarsBehavior = WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
+            insets.Hide(WindowInsetsCompat.Type.SystemBars());
+            _pageOrientation ??= activity.RequestedOrientation;
+            activity.RequestedOrientation = ScreenOrientation.FullUser;
+        }
+        else
+        {
+            insets.Show(WindowInsetsCompat.Type.SystemBars());
+            if (_pageOrientation is { } o) activity.RequestedOrientation = o;
+            _pageOrientation = null;
+        }
+    }
+
     /// <summary>Esce dal tutto schermo, se attivo (tasto Indietro). True se lo era.</summary>
     public static bool ExitFullscreen()
     {

@@ -74,7 +74,6 @@ public static class VideoPresenter
         </head><body>
         <iframe src="{{WebUtility.HtmlEncode(embedUrl)}}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
                 referrerpolicy="strict-origin-when-cross-origin"></iframe>
-        {{FullscreenButton("document.documentElement")}}
         </body></html>
         """;
 
@@ -83,10 +82,8 @@ public static class VideoPresenter
     /// che non hanno un loro pulsante). Per il video anche il doppio tocco funziona.
     /// </summary>
     internal static string FullscreenButton(string targetJs) => $$"""
-        <button id="fs" aria-label="Schermo intero">⛶</button>
         <script>
           (function(){
-            var b=document.getElementById('fs');
             function target(){ return {{targetJs}}; }
             function toggle(){
               if (document.fullscreenElement || document.webkitFullscreenElement) {
@@ -96,10 +93,7 @@ public static class VideoPresenter
                 if (f) f.call(t);
               }
             }
-            b.addEventListener('click', toggle);
             var v=document.getElementById('v'); if (v) v.addEventListener('dblclick', toggle);
-            function sync(){ b.style.display=(document.fullscreenElement||document.webkitFullscreenElement)&&target()!==document.documentElement?'none':'block'; }
-            document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
           })();
         </script>
         """;

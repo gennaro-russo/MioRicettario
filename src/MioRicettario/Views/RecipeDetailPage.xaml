@@ -31,6 +31,12 @@
 
         <Grid x:Name="VideoArea" BackgroundColor="Black" IsVisible="False">
             <WebView x:Name="VideoView" Navigating="OnVideoNavigating" />
+            <!-- Tutto schermo per qualsiasi video (anche Instagram e Facebook) -->
+            <Button x:Name="FullscreenButton" Text="⛶" FontSize="22" Padding="0"
+                    WidthRequest="44" HeightRequest="44" CornerRadius="22" Margin="0,8,8,0"
+                    HorizontalOptions="End" VerticalOptions="Start"
+                    BackgroundColor="#99000000" TextColor="White"
+                    Clicked="OnFullscreenClicked" />
         </Grid>
 
         <ScrollView x:Name="ContentArea">
