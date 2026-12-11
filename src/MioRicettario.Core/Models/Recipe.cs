@@ -93,6 +93,9 @@ public sealed class Recipe
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Quando la ricetta è stata revisionata con l'AI (null = mai). Sincronizzato: ogni ricetta si revisiona una volta sola.</summary>
+    public DateTime? AiReviewedAtUtc { get; set; }
+
     /// <summary>Le ricette eliminate restano come "lapide" per propagare l'eliminazione agli altri dispositivi.</summary>
     public bool IsDeleted { get; set; }
 

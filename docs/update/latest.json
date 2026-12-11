@@ -1,7 +1,7 @@
 {
-  "version": "1.7.2",
-  "build": 11,
+  "version": "1.8.0",
+  "build": 12,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "6cb952d668135bc01da6312f0cf58fc2a842f699850c3e66509ad1d5604068f3",
-  "notes": "La lista della spesa ignora le frasi del procedimento finite tra gli ingredienti. «Controllo ricette → Sistema» le sposta nei passaggi."
+  "sha256": "16915b4a46b04b94decdcf4c7827b0d7575f0771f91e6f5c2e7bdff98a75e606",
+  "notes": "Revisione delle ricette con l'AI dopo ogni sincronizzazione (10 per volta, ognuna una volta sola, senza inventare niente). Dalla ricetta: ⋮ → Revisiona con l'AI / Annulla revisione AI."
 }

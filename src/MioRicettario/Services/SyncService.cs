@@ -22,6 +22,12 @@ public sealed class SyncService
 
     public event EventHandler<string>? StatusChanged;
 
+    /// <summary>Sincronizzazione completata con successo (es. per avviare la revisione AI).</summary>
+    public event EventHandler? SyncCompleted;
+
+    /// <summary>Messaggio di stato da altri servizi (es. revisione AI), mostrato sotto l'elenco ricette.</summary>
+    public void ReportStatus(string message) => StatusChanged?.Invoke(this, message);
+
     public bool IsSyncing { get; private set; }
 
     public SyncService(RecipeRepository repository, GoogleAuthService auth, SettingsService settings, HttpClient http,
@@ -62,6 +68,7 @@ public sealed class SyncService
             await SyncSharedSettingsAsync(ct);
             _settings.LastSyncUtc = DateTime.UtcNow;
             StatusChanged?.Invoke(this, report.ToString());
+            SyncCompleted?.Invoke(this, EventArgs.Empty);
             return report;
         }
         catch (Exception ex)
@@ -116,12 +123,13 @@ public sealed class SyncService
     /// </summary>
     private async Task SyncSharedSettingsAsync(CancellationToken ct)
     {
-        if (!_settings.SharedMode) return;
+        if (!_settings.SharedMode) { _settings.IsFolderOwner = true; return; }
         try
         {
             var folder = await Drive.GetFolderInfoAsync(ct);
             var mine = string.IsNullOrEmpty(folder.OwnerEmail) ||
                        string.Equals(folder.OwnerEmail, _settings.GoogleEmail, StringComparison.OrdinalIgnoreCase);
+            _settings.IsFolderOwner = mine;
             if (mine) await PublishSharedSettingsAsync(ct);
             else await ApplySharedSettingsAsync(ct);
         }

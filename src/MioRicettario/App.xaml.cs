@@ -8,8 +8,10 @@ public partial class App : Application
     private readonly SyncService _sync;
     private readonly UpdateService _updates;
 
-    public App(AppShell shell, SyncService sync, UpdateService updates)
+    // La revisione AI si aggancia alla fine di ogni sincronizzazione: va creata all'avvio.
+    public App(AppShell shell, SyncService sync, UpdateService updates, AiReviewService aiReview)
     {
+        _ = aiReview;
         InitializeComponent();
         _shell = shell;
         _sync = sync;

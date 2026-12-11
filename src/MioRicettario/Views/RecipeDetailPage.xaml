@@ -13,6 +13,8 @@
         <ToolbarItem Text="Condividi" IconImageSource="{FontImageSource Glyph='⤴', Size=22, Color=White}" Command="{Binding ShareCommand}" />
         <ToolbarItem Text="🛒" Command="{Binding AddToShoppingCommand}" />
         <ToolbarItem Text="Stampa / PDF" Order="Secondary" Command="{Binding PrintCommand}" />
+        <ToolbarItem Text="Revisiona con l'AI" Order="Secondary" Command="{Binding AiReviewCommand}" />
+        <ToolbarItem Text="Annulla revisione AI" Order="Secondary" Command="{Binding UndoAiReviewCommand}" />
         <ToolbarItem Text="Rileggi dalla fonte" Order="Secondary" Command="{Binding RefreshFromSourceCommand}" />
         <ToolbarItem Text="Modifica categorie" Order="Secondary" Command="{Binding EditCommand}" />
         <ToolbarItem Text="Foto della ricetta" Order="Secondary" Command="{Binding ChangePhotoCommand}" />

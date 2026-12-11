@@ -43,7 +43,7 @@ public sealed record PartView(string Title, List<IngredientItem> Ingredients, Li
 }
 
 public sealed partial class RecipeDetailViewModel(RecipeRepository repository, RecipeShareService shareService, RecipeRefreshService refresher,
-    PhotoService photos, ShoppingRepository shopping)
+    PhotoService photos, ShoppingRepository shopping, AiReviewService aiReview)
     : ObservableObject, IQueryAttributable
 {
     private Guid _id;
@@ -185,6 +185,38 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         await shopping.AddAsync(items);
         // Un solo tocco: niente domande, solo un avviso in basso.
         await CommunityToolkitToast.ShowAsync($"🛒 {items.Count} ingredienti di {string.Join(", ", titles)} aggiunti alla lista della spesa");
+    }
+
+    /// <summary>Riordina questa ricetta con l'AI (anche se era già stata revisionata).</summary>
+    [RelayCommand]
+    private async Task AiReviewAsync()
+    {
+        if (Recipe is null) return;
+        IsRefreshing = true;
+        try
+        {
+            var outcome = await aiReview.ReviewNowAsync(Recipe);
+            await LoadAsync();
+            var msg = outcome.Changed ? "Ricetta sistemata con l'AI. Se non ti piace, dal menu ⋮ scegli «Annulla revisione AI»." : "L'AI non ha trovato niente da cambiare.";
+            if (outcome.Kept.Count > 0) msg += "\nLasciati com'erano: " + string.Join("; ", outcome.Kept) + ".";
+            await Shell.Current.DisplayAlertAsync("Revisione AI", msg, "OK");
+        }
+        catch (Exception ex) { await Shell.Current.DisplayAlertAsync("Revisione AI", ex.Message, "OK"); }
+        finally { IsRefreshing = false; }
+    }
+
+    [RelayCommand]
+    private async Task UndoAiReviewAsync()
+    {
+        if (Recipe is null) return;
+        if (!aiReview.HasBackup(Recipe.Id))
+        {
+            await Shell.Current.DisplayAlertAsync("Annulla revisione AI", "Su questo telefono non c'è una versione precedente della ricetta.", "OK");
+            return;
+        }
+        if (!await Shell.Current.DisplayAlertAsync("Annulla revisione AI", "Riporto ingredienti e passaggi a com'erano prima della revisione?", "Ripristina", "No")) return;
+        await aiReview.UndoAsync(Recipe.Id);
+        await LoadAsync();
     }
 
     private async Task RebuildLinksAsync()

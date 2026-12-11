@@ -35,6 +35,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<SyncService>();
         builder.Services.AddSingleton<UpdateService>();
         builder.Services.AddSingleton<ShoppingRepository>();
+        builder.Services.AddSingleton<AiReviewService>();
         builder.Services.AddSingleton<ShoppingListViewModel>();
         builder.Services.AddSingleton<ShoppingListPage>();
         builder.Services.AddSingleton<BackupService>();

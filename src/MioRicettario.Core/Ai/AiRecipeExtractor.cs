@@ -45,6 +45,9 @@ public sealed record AiSettings(AiProvider Provider, string ApiKey, string? Mode
 public interface IAiRecipeExtractor
 {
     Task<ParsedRecipeText> ExtractAsync(string text, AiSettings settings, TaxonomyLists? lists = null, CancellationToken ct = default);
+
+    /// <summary>Revisione di una ricetta già salvata: stessa ricetta, ma ordinata e corretta.</summary>
+    Task<ParsedRecipeText> ReviewAsync(Models.Recipe recipe, AiSettings settings, TaxonomyLists? lists = null, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -70,17 +73,53 @@ public sealed class AiRecipeExtractor(HttpClient http) : IAiRecipeExtractor
         - "course" è la portata, "diet" la tipologia, "tags" le etichette: usa SOLO i valori degli elenchi qui sotto (null o lista vuota se nessuno è adatto).
         """;
 
-    public async Task<ParsedRecipeText> ExtractAsync(string text, AiSettings settings, TaxonomyLists? lists = null, CancellationToken ct = default)
+    internal const string ReviewPrompt = """
+        Sei un assistente che riordina ricette salvate in un ricettario. La ricetta qui sotto è stata importata
+        automaticamente da un post social o da un sito e può avere errori: frasi del procedimento tra gli ingredienti,
+        ingredienti tra i passaggi, numerazioni o riferimenti alle foto rimasti nel testo, preparazioni (es. frolla, crema)
+        mescolate, passaggi spezzati a metà o tutti in un blocco.
+        Restituisci la STESSA ricetta, corretta. Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo:
+        {"description": string|null, "servings": number|null, "ingredients": [string], "steps": [string],
+         "notes": string|null, "courses": [string], "diet": string|null, "tags": [string]}
+        Regole importanti:
+        - NON inventare ingredienti, quantità o passaggi e NON cambiare le quantità. Non riassumere: ogni informazione
+          del procedimento deve restare (puoi solo spostarla, unire frasi spezzate e correggere refusi evidenti).
+        - Un ingrediente per elemento, nella forma "quantità unità nome" quando c'è una quantità (es. "200 g farina 00").
+        - Se ci sono più preparazioni, inserisci prima di ogni gruppo un elemento titolo che termina con ":"
+          (es. "Per la frolla:") sia negli ingredienti sia nei passaggi, con lo stesso nome nei due elenchi.
+        - Passaggi senza numerazione iniziale; elimina riferimenti a foto ("foto 1", "(2)"), hashtag e inviti a seguire la pagina.
+        - Consigli, varianti e conservazione vanno in "notes".
+        - "courses" (una o più portate), "diet" e "tags": usa SOLO i valori degli elenchi qui sotto.
+        """;
+
+    public Task<ParsedRecipeText> ExtractAsync(string text, AiSettings settings, TaxonomyLists? lists = null, CancellationToken ct = default) =>
+        RunAsync(Prompt, "Testo:\n" + text.Trim(), settings, lists, ct);
+
+    public Task<ParsedRecipeText> ReviewAsync(Models.Recipe recipe, AiSettings settings, TaxonomyLists? lists = null, CancellationToken ct = default)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Titolo: " + recipe.Title);
+        if (!string.IsNullOrWhiteSpace(recipe.Description)) sb.AppendLine("Descrizione: " + recipe.Description);
+        if (recipe.Servings is > 0) sb.AppendLine("Porzioni: " + recipe.Servings);
+        sb.AppendLine("Ingredienti:");
+        foreach (var i in recipe.Ingredients) sb.AppendLine("- " + i);
+        sb.AppendLine("Passaggi:");
+        for (var i = 0; i < recipe.Steps.Count; i++) sb.AppendLine($"[{i + 1}] {recipe.Steps[i]}");
+        if (!string.IsNullOrWhiteSpace(recipe.Notes)) sb.AppendLine("Note: " + recipe.Notes);
+        return RunAsync(ReviewPrompt, "Ricetta:\n" + sb, settings, lists, ct);
+    }
+
+    private async Task<ParsedRecipeText> RunAsync(string instructions, string content, AiSettings settings, TaxonomyLists? lists, CancellationToken ct)
     {
         lists ??= TaxonomyLists.Default;
         if (!settings.IsUsable && settings.Provider == AiProvider.Nessuno)
             throw new InvalidOperationException("Nessun provider AI configurato.");
 
-        var prompt = Prompt + "\n" +
+        var prompt = instructions + "\n" +
                      "Portate: " + string.Join(", ", lists.Courses) + "\n" +
                      "Tipologie: " + string.Join(", ", lists.Diets) + "\n" +
                      "Etichette: " + string.Join(", ", lists.Tags) + "\n" +
-                     "Testo:\n" + text.Trim();
+                     content;
         var json = settings.Provider switch
         {
             AiProvider.Gemini => await CallGeminiAsync(prompt, settings, ct),
@@ -199,7 +238,8 @@ public sealed class AiRecipeExtractor(HttpClient http) : IAiRecipeExtractor
             Str(node?["notes"]),
             Str(node?["course"]),
             Str(node?["diet"]),
-            List(node?["tags"]));
+            List(node?["tags"]),
+            List(node?["courses"]));
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";

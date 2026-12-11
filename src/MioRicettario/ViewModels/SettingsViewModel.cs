@@ -102,8 +102,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     };
 
     public SettingsViewModel(SettingsService settings, GoogleAuthService auth, SyncService sync, BackupService backup,
-        IAiRecipeExtractor ai, RecipeRepository repository, UpdateService updates)
+        IAiRecipeExtractor ai, RecipeRepository repository, UpdateService updates, AiReviewService aiReview)
     {
+        _aiReview = aiReview;
         _updates = updates;
         _repository = repository;
         _settings = settings;
@@ -132,8 +133,10 @@ public sealed partial class SettingsViewModel : ObservableObject
             await LoadProviderFieldsAsync();
             UseSharedAi = _settings.UseSharedAi;
             SharedAiText = SharedAiDescription();
+            AiAutoReview = _settings.AiAutoReview;
         }
         finally { _loading = false; }
+        await RefreshReviewStatusAsync();
     }
 
     private void LoadLists()
@@ -493,6 +496,34 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Usare l'AI di chi ha invitato (chiave e modello arrivano dal ricettario condiviso).</summary>
     [ObservableProperty] public partial bool UseSharedAi { get; set; }
     [ObservableProperty] public partial bool ShowSharedAdvanced { get; set; }
+
+    // ---------- Revisione AI delle ricette ----------
+
+    private readonly AiReviewService _aiReview;
+    [ObservableProperty] public partial bool AiAutoReview { get; set; }
+    [ObservableProperty] public partial string? AiReviewStatus { get; set; }
+
+    partial void OnAiAutoReviewChanged(bool value)
+    {
+        if (!_loading) _settings.AiAutoReview = value;
+    }
+
+    private async Task RefreshReviewStatusAsync()
+    {
+        var pending = await _aiReview.CountPendingAsync();
+        AiReviewStatus = pending == 0 ? "Tutte le ricette sono revisionate."
+            : $"Ricette da revisionare: {pending}." + (_settings.IsFolderOwner ? "" : " Nel ricettario di famiglia le revisiona il telefono di chi lo possiede.");
+    }
+
+    /// <summary>Revisiona subito un gruppo di ricette non ancora revisionate.</summary>
+    [RelayCommand]
+    private async Task ReviewNowAsync()
+    {
+        AiReviewStatus = "Revisione in corso… (puoi continuare a usare l'app)";
+        var msg = await _aiReview.RunBatchAsync(automatic: false);
+        await RefreshReviewStatusAsync();
+        if (msg is not null) AiReviewStatus = msg + " " + AiReviewStatus;
+    }
     [ObservableProperty] public partial string? SharedAiText { get; set; }
 
     partial void OnUseSharedAiChanged(bool value)

@@ -11,7 +11,8 @@ public sealed record ParsedRecipeText(
     string? Notes,
     string? Course = null,
     string? Diet = null,
-    List<string>? Tags = null);
+    List<string>? Tags = null,
+    List<string>? Courses = null);
 
 /// <summary>
 /// Estrae ingredienti e procedimento da testo libero (didascalie Instagram, testo incollato)

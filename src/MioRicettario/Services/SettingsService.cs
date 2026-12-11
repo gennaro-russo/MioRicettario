@@ -75,6 +75,33 @@ public sealed class SettingsService
         set => Preferences.Default.Set(nameof(GoogleEmail), value);
     }
 
+    /// <summary>Dopo ogni sincronizzazione revisiona con l'AI le ricette non ancora revisionate.</summary>
+    public bool AiAutoReview
+    {
+        get => Preferences.Default.Get(nameof(AiAutoReview), true);
+        set => Preferences.Default.Set(nameof(AiAutoReview), value);
+    }
+
+    /// <summary>True se la cartella in uso è mia (nel ricettario di famiglia la revisione AI la fa solo chi lo possiede).</summary>
+    public bool IsFolderOwner
+    {
+        get => Preferences.Default.Get(nameof(IsFolderOwner), true);
+        set => Preferences.Default.Set(nameof(IsFolderOwner), value);
+    }
+
+    /// <summary>Revisioni AI fatte oggi (per restare nei limiti gratuiti).</summary>
+    public int AiReviewsToday
+    {
+        get => Preferences.Default.Get(nameof(AiReviewsDay), "") == DateTime.Now.ToString("yyyy-MM-dd")
+            ? Preferences.Default.Get(nameof(AiReviewsToday), 0) : 0;
+        set
+        {
+            Preferences.Default.Set(nameof(AiReviewsDay), DateTime.Now.ToString("yyyy-MM-dd"));
+            Preferences.Default.Set(nameof(AiReviewsToday), value);
+        }
+    }
+    private const string AiReviewsDay = nameof(AiReviewsDay);
+
     /// <summary>Ricettario condiviso: usa in automatico l'AI (chiave e modello) di chi ha invitato.</summary>
     public bool UseSharedAi
     {

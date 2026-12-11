@@ -102,6 +102,16 @@
                             <Button Grid.Column="1" Text="Prova" Command="{Binding TestAiCommand}" />
                         </Grid>
                         <Label Text="{Binding AiTestResult}" IsVisible="{Binding AiTestResult, Converter={StaticResource NotEmpty}}" />
+
+                    <Label Text="Revisione delle ricette" FontAttributes="Bold" Margin="0,8,0,0" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Revisiona con l'AI dopo ogni sincronizzazione le ricette non ancora revisionate" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding AiAutoReview}" />
+                    </Grid>
+                    <Label Style="{StaticResource Muted}"
+                           Text="L'AI riordina ingredienti, passaggi e preparazioni e completa portata e tipologia, senza inventare niente: se toglie testo o aggiunge ingredienti, quella parte resta com'era. 10 ricette per volta, ognuna una volta sola. Dalla ricetta puoi annullare la revisione." />
+                    <Label Text="{Binding AiReviewStatus}" IsVisible="{Binding AiReviewStatus, Converter={StaticResource NotEmpty}}" />
+                    <Button Text="Revisiona ora" Style="{StaticResource SecondaryButton}" Command="{Binding ReviewNowCommand}" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>

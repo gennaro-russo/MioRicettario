@@ -70,6 +70,8 @@ public sealed class RecipeImporter(HttpClient http, IAiRecipeExtractor ai, ISoci
                 {
                     parsed = aiParsed;
                     result.Method = ImportMethod.IntelligenzaArtificiale;
+                    recipe.AiReviewedAtUtc = DateTime.UtcNow; // già letta dall'AI: non serve rivederla
+
                 }
                 else
                 {
