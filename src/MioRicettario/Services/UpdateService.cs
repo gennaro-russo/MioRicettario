@@ -25,6 +25,7 @@ public sealed class UpdateService(HttpClient http)
     public const string LatestApkUrl = "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk";
 
     private bool _askedThisSession;
+    private DateTime _lastCheckUtc;
 
     public static int CurrentBuild => int.TryParse(AppInfo.Current.BuildString, out var b) ? b : 0;
 
@@ -92,7 +93,9 @@ public sealed class UpdateService(HttpClient http)
     /// <summary>All'avvio: se c'è una versione nuova chiede se installarla (una volta per sessione). Non lancia eccezioni.</summary>
     public async Task CheckOnStartupAsync()
     {
-        if (_askedThisSession) return;
+        // All'apertura e quando l'app torna in primo piano, al massimo ogni 3 ore.
+        if (_askedThisSession || DateTime.UtcNow - _lastCheckUtc < TimeSpan.FromHours(3)) return;
+        _lastCheckUtc = DateTime.UtcNow;
         try
         {
             if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) return;
@@ -116,7 +119,23 @@ public sealed class UpdateService(HttpClient http)
 
         try
         {
+#if ANDROID
+            if (Platforms.Droid.UpdateInstaller.CanInstall)
+                await ViewModels.CommunityToolkitToast.ShowAsync("Scarico l'aggiornamento (circa 36 MB): tra poco si apre l'installazione…");
+            var lastStep = 0;
+            var progress = new Progress<double>(p =>
+            {
+                var step = (int)(p * 4); // un avviso al 25, 50, 75%
+                if (step > lastStep && step < 4)
+                {
+                    lastStep = step;
+                    _ = ViewModels.CommunityToolkitToast.ShowAsync($"Aggiornamento: {step * 25}%");
+                }
+            });
+            var message = await DownloadAndInstallAsync(info, progress);
+#else
             var message = await DownloadAndInstallAsync(info);
+#endif
             if (message is not null) await Shell.Current.DisplayAlertAsync("Aggiornamento", message, "OK");
         }
         catch (Exception ex)

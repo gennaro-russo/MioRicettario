@@ -183,10 +183,8 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
             return;
         }
         await shopping.AddAsync(items);
-        var go = await Shell.Current.DisplayAlertAsync("Lista della spesa",
-            $"Aggiunti {items.Count} ingredienti di {string.Join(", ", titles)}. Le cose già presenti sono state sommate.\nTogli dalla lista quello che hai già in casa.",
-            "Apri la lista", "OK");
-        if (go) await Shell.Current.GoToAsync("//shopping");
+        // Un solo tocco: niente domande, solo un avviso in basso.
+        await CommunityToolkitToast.ShowAsync($"🛒 {items.Count} ingredienti di {string.Join(", ", titles)} aggiunti alla lista della spesa");
     }
 
     private async Task RebuildLinksAsync()

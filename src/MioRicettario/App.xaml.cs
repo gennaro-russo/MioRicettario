@@ -25,6 +25,7 @@ public partial class App : Application
             // Lascio caricare l'elenco prima di proporre l'aggiornamento.
             _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => _updates.CheckOnStartupAsync());
         };
+        window.Resumed += (_, _) => _ = _updates.CheckOnStartupAsync();
         window.Resumed += (_, _) => _ = _sync.TrySyncInBackgroundAsync();
         return window;
     }
