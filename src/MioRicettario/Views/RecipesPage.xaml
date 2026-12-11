@@ -9,6 +9,7 @@
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Seleziona" IconImageSource="{FontImageSource Glyph='☑', Size=22, Color=White}" Command="{Binding ToggleSelectingCommand}" />
         <ToolbarItem Text="Aggiungi" IconImageSource="{FontImageSource Glyph='+', Size=26, Color=White}" Command="{Binding AddCommand}" />
+        <ToolbarItem Text="📲 Condividi l'app" Order="Secondary" Command="{Binding ShareAppCommand}" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">

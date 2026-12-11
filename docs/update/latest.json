@@ -1,7 +1,7 @@
 {
-  "version": "1.8.0",
-  "build": 12,
+  "version": "1.8.1",
+  "build": 13,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "16915b4a46b04b94decdcf4c7827b0d7575f0771f91e6f5c2e7bdff98a75e606",
-  "notes": "Revisione delle ricette con l'AI dopo ogni sincronizzazione (10 per volta, ognuna una volta sola, senza inventare niente). Dalla ricetta: ⋮ → Revisiona con l'AI / Annulla revisione AI."
+  "sha256": "9e04696e4038cd3fcd5bfefde4b81611748fcd15e322912fc4a73690909d94dc",
+  "notes": "Video a tutto schermo (pulsante ⛶ o doppio tocco, si può ruotare il telefono). Condividi l'app su WhatsApp da Impostazioni o dal menu ⋮ dell'elenco ricette."
 }

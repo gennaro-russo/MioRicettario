@@ -54,9 +54,11 @@ public static class VideoPresenter
             <style>
               html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
               video{width:100%;height:100%;object-fit:contain;background:#000}
+              #fs{position:fixed;top:8px;right:8px;z-index:9;width:40px;height:40px;border:0;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:40px;padding:0}
             </style></head>
             <body>
               <video id="v" controls playsinline preload="metadata"{{poster}}{{srcAttr}}></video>
+              {{FullscreenButton("document.getElementById('v')")}}
               {{hlsScript}}
             </body></html>
             """;
@@ -67,10 +69,38 @@ public static class VideoPresenter
         <html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="strict-origin-when-cross-origin">
-        <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden} iframe{border:0;width:100%;height:100%}</style>
+        <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden} iframe{border:0;width:100%;height:100%}
+        #fs{position:fixed;top:8px;right:8px;z-index:9;width:40px;height:40px;border:0;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:40px;padding:0}</style>
         </head><body>
         <iframe src="{{WebUtility.HtmlEncode(embedUrl)}}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
                 referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        {{FullscreenButton("document.documentElement")}}
         </body></html>
+        """;
+
+    /// <summary>
+    /// Pulsante ⛶ sopra il video: mette a tutto schermo l'elemento indicato (anche i player esterni come Instagram,
+    /// che non hanno un loro pulsante). Per il video anche il doppio tocco funziona.
+    /// </summary>
+    internal static string FullscreenButton(string targetJs) => $$"""
+        <button id="fs" aria-label="Schermo intero">⛶</button>
+        <script>
+          (function(){
+            var b=document.getElementById('fs');
+            function target(){ return {{targetJs}}; }
+            function toggle(){
+              if (document.fullscreenElement || document.webkitFullscreenElement) {
+                (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+              } else {
+                var t=target(); var f=t.requestFullscreen||t.webkitRequestFullscreen||t.webkitEnterFullscreen;
+                if (f) f.call(t);
+              }
+            }
+            b.addEventListener('click', toggle);
+            var v=document.getElementById('v'); if (v) v.addEventListener('dblclick', toggle);
+            function sync(){ b.style.display=(document.fullscreenElement||document.webkitFullscreenElement)&&target()!==document.documentElement?'none':'block'; }
+            document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+          })();
+        </script>
         """;
 }

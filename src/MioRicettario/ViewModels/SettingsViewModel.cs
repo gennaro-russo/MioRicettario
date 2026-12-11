@@ -39,6 +39,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty] public partial string? UpdateStatus { get; set; }
 
+    /// <summary>Manda l'app a qualcuno (WhatsApp, SMS…).</summary>
+    [RelayCommand]
+    private Task ShareAppAsync() => AppShareService.ShareAsync();
+
     /// <summary>Controlla subito se c'è una versione nuova su GitHub.</summary>
     [RelayCommand]
     private async Task CheckUpdatesAsync()

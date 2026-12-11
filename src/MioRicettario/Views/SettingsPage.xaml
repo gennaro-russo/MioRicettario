@@ -169,6 +169,7 @@
                     <Label Text="{Binding VersionText}" FontAttributes="Bold" />
                     <Label Text="All'avvio l'app controlla da sola se c'è una versione nuova e ti propone di installarla." Style="{StaticResource Muted}" />
                     <Button Text="Controlla aggiornamenti" Style="{StaticResource SecondaryButton}" Command="{Binding CheckUpdatesCommand}" />
+                    <Button Text="📲 Condividi l'app (WhatsApp…)" Command="{Binding ShareAppCommand}" />
                     <Label Text="{Binding UpdateStatus}" IsVisible="{Binding UpdateStatus, Converter={StaticResource NotEmpty}}" Style="{StaticResource Muted}" />
                 </VerticalStackLayout>
             </Border>

@@ -29,6 +29,15 @@ public partial class RecipeDetailPage : ContentPage
         SizeChanged += (_, _) => UpdateLayout(force: false);
     }
 
+    /// <summary>Indietro con il video a tutto schermo: esce dal tutto schermo invece di chiudere la ricetta.</summary>
+    protected override bool OnBackButtonPressed()
+    {
+#if ANDROID
+        if (Platforms.Droid.FullscreenChromeClient.ExitFullscreen()) return true;
+#endif
+        return base.OnBackButtonPressed();
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();

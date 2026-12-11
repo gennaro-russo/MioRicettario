@@ -26,6 +26,9 @@ public static class WebViewSetup
             settings.SetSupportMultipleWindows(false);
             settings.UserAgentString = CleanUserAgent(settings.UserAgentString);
 
+            // Video a tutto schermo (pulsante ⛶ del player).
+            if (handler is IWebViewHandler h) webView.SetWebChromeClient(new FullscreenChromeClient(h));
+
             var cookies = CookieManager.Instance;
             cookies?.SetAcceptCookie(true);
             cookies?.SetAcceptThirdPartyCookies(webView, true);

@@ -203,6 +203,10 @@ public sealed partial class RecipesViewModel : ObservableObject
     }
 
     /// <summary>Portate: un tocco aggiunge la portata al filtro, un secondo tocco la toglie. "Tutte" azzera.</summary>
+    /// <summary>Manda l'app a qualcuno (WhatsApp, SMS…).</summary>
+    [RelayCommand]
+    private Task ShareAppAsync() => AppShareService.ShareAsync();
+
     [RelayCommand]
     private void SelectCategory(CategoryChip chip)
     {
