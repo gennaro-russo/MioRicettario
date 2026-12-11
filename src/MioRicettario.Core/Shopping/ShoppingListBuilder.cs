@@ -30,6 +30,30 @@ public static partial class ShoppingListBuilder
     [GeneratedRegex(@"^acqua(\s+(fredda|tiepida|calda|bollente|fresca|a temperatura ambiente|del rubinetto|per .*))?$", RegexOptions.IgnoreCase)]
     private static partial Regex Water();
 
+    // Prima parola tipica di un passaggio del procedimento (imperativo, infinito o avverbio di tempo).
+    [GeneratedRegex(@"^(?:\d+\s*[.)\-]\s*)?(?:mescol\w*|impast\w*|aggiung\w*|unit[ea]|unire|unisci|vers[ae]\w*|cuoc\w*|cuoci\w*|lascia\w*|inforn\w*|sforn\w*|sbatt\w*|mont[ae]\w*|frull\w*|trit[ae]\w*|tritare|tagli[ae]\w*|tagliare|stend\w*|formate|formare|copri\w*|mett\w*|portate|portare|scald\w*|riscald\w*|fate|fare|prepar\w*|sciogl\w*|setacci\w*|lavor\w*|spennell\w*|farcit\w*|farcire|farcisci|decorate|decorare|servite|servire|accend\w*|preriscald\w*|rimuov\w*|togli\w*|ponete|porre|dispon\w*|sistem\w*|spolver\w*|friggi\w*|frigg\w*|impiatt\w*|ricopr\w*|chiud\w*|avvolg\w*|arrotol\w*|divid\w*|schiacci\w*|bagnate|bagnare|condite|condire|lessate|lessare|scolate|scolare|rosolate|rosolare|soffrigg\w*|sfumate|sfumare|guarnite|guarnire|completate|completare|procedete|procedere|ripetete|ripetere|continuate|continuare|trasferite|trasferire|stendete|spegnete|spegnere|quando|dopo|poi|infine|intanto|trascors\w*|appena|una volta|nel frattempo|a questo punto|in una|in un|nella|nel)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex InstructionStart();
+
+    [GeneratedRegex(@"\b(minut[oi]|°\s?C?|gradi|forno|ore\b|ora\b|frigo(rifero)?\b|fino a (quando|che|ottenere))", RegexOptions.IgnoreCase)]
+    private static partial Regex InstructionWords();
+
+    /// <summary>
+    /// True se la riga sembra un passaggio del procedimento finito per errore tra gli ingredienti
+    /// (capita con le ricette importate da didascalie scritte in modo libero).
+    /// </summary>
+    public static bool LooksLikeInstruction(string line)
+    {
+        var text = TextUtils.StripLeadingDecorations(line ?? "").Trim();
+        if (text.Length == 0) return false;
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        if (words > 14) return true;
+        if (InstructionStart().IsMatch(text)) return true;
+        // Più frasi nella stessa riga: "Impastate. Lasciate riposare."
+        if (System.Text.RegularExpressions.Regex.IsMatch(text, @"[a-zà-ù]\.\s+[A-ZÀ-Ù]")) return true;
+        var hasQuantity = LeadingQuantity().IsMatch(text) || TrailingQuantity().IsMatch(text);
+        return !hasQuantity && words > 5 && InstructionWords().IsMatch(text);
+    }
+
     /// <summary>Voci della lista per una ricetta, con le quantità ricalcolate sulle porzioni scelte.</summary>
     public static List<ShoppingItem> FromRecipe(Recipe recipe, int? servings = null)
     {
@@ -37,7 +61,7 @@ public static partial class ShoppingListBuilder
         var items = new List<ShoppingItem>();
         foreach (var raw in recipe.Ingredients)
         {
-            if (RecipeSections.IsHeader(raw)) continue;
+            if (RecipeSections.IsHeader(raw) || LooksLikeInstruction(raw)) continue;
             var item = ParseLine(IngredientScaler.Scale(raw, factor));
             if (item is null) continue;
             item.ForRecipes.Add(recipe.Title);

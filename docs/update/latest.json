@@ -1,7 +1,7 @@
 {
-  "version": "1.7.1",
-  "build": 10,
+  "version": "1.7.2",
+  "build": 11,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "89a8023520b82ea8a66dfbab4932c3bdfd6e0c7a590486ac51f575a7e3cb75c7",
-  "notes": "Nella ricetta: pulsante «🛒 Tutti gli ingredienti nella lista della spesa» (anche in alto). Avvisi durante il download degli aggiornamenti; controllo anche quando riapri l'app."
+  "sha256": "6cb952d668135bc01da6312f0cf58fc2a842f699850c3e66509ad1d5604068f3",
+  "notes": "La lista della spesa ignora le frasi del procedimento finite tra gli ingredienti. «Controllo ricette → Sistema» le sposta nei passaggi."
 }

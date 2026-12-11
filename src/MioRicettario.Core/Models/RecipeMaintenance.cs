@@ -172,6 +172,8 @@ public static partial class RecipeMaintenance
             r.Steps.Any(s => RecipeSections.TryNormalizeHeader(s) is { } h2 && !RecipeSections.IsHeader(s)))
             reasons.Add("preparazioni da separare");
         if (r.Steps.Count == 1 && r.Steps[0].Length > 400) reasons.Add("procedimento tutto in un blocco");
+        if (r.Ingredients.Any(i => !RecipeSections.IsHeader(i) && Shopping.ShoppingListBuilder.LooksLikeInstruction(i)))
+            reasons.Add("passaggi tra gli ingredienti");
         if (r.Steps.Any(s => LeadingNumberRegex().IsMatch(s))) reasons.Add("numerazione nei passaggi");
         return reasons;
     }
@@ -189,6 +191,17 @@ public static partial class RecipeMaintenance
         r.Steps = r.Steps.Select(s => RecipeSections.TryNormalizeHeader(s) is { } h && s.Length <= 50 ? h : LeadingNumberRegex().Replace(s.Trim(), ""))
             .Where(s => s.Length > 0).ToList();
         if (r.Steps.Count == 1 && r.Steps[0].Length > 400) r.Steps = TextUtils.SplitIntoSentenceGroups(r.Steps[0]);
+
+        // Passaggi finiti tra gli ingredienti: li sposto in testa al procedimento (se non ci sono già).
+        var misplaced = r.Ingredients.Where(i => !RecipeSections.IsHeader(i) && Shopping.ShoppingListBuilder.LooksLikeInstruction(i)).ToList();
+        if (misplaced.Count > 0)
+        {
+            var known = r.Steps.Select(TextUtils.NormalizeForSearch).ToList();
+            var moved = misplaced.Select(m => LeadingNumberRegex().Replace(m, ""))
+                .Where(m => !known.Any(k => k.Contains(TextUtils.NormalizeForSearch(m)))).ToList();
+            r.Ingredients = r.Ingredients.Except(misplaced).ToList();
+            r.Steps = moved.Concat(r.Steps).ToList();
+        }
 
         if (r.Source == RecipeSource.GialloZafferano) r.Steps = GialloZafferano.RemovePhotoReferences(r.Steps);
 
