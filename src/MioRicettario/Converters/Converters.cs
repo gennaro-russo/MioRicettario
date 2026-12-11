@@ -28,6 +28,13 @@ public sealed class FavoriteGlyphConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>Preferita: stella piena (font "IconsFilled") o vuota (font "Icons").</summary>
+public sealed class FavoriteFontConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is true ? "IconsFilled" : "Icons";
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>Foto della ricetta: indirizzo web oppure foto caricata (data URI) → ImageSource.</summary>
 public sealed class PhotoSourceConverter : IValueConverter
 {

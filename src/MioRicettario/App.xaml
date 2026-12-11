@@ -13,6 +13,7 @@
             <conv:InverseBoolConverter x:Key="InverseBool" />
             <conv:NotNullOrEmptyConverter x:Key="NotEmpty" />
             <conv:FavoriteGlyphConverter x:Key="FavoriteGlyph" />
+            <conv:FavoriteFontConverter x:Key="FavoriteFont" />
             <conv:PhotoSourceConverter x:Key="Photo" />
         </ResourceDictionary>
     </Application.Resources>

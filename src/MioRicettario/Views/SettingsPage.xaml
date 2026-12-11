@@ -7,7 +7,7 @@
              Title="Impostazioni">
 
     <ScrollView>
-        <VerticalStackLayout Padding="16" Spacing="10">
+        <VerticalStackLayout Padding="16" Spacing="10" MaximumWidthRequest="760">
 
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="28" />
 
@@ -21,7 +21,7 @@
                         <Entry Text="{Binding GoogleClientIdText}" Placeholder="123456789-abc….apps.googleusercontent.com" FontSize="13" />
                         <Button Grid.Column="1" Text="Salva" Style="{StaticResource SecondaryButton}" Command="{Binding SaveClientIdCommand}" />
                     </Grid>
-                    <Button Text="📖 Guida: come creare il Client ID" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                    <Button Text="Guida: come creare il Client ID" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
                             Command="{Binding OpenHelpCommand}" CommandParameter="google" />
                     <Label Text="Le ricette vengono salvate nella cartella «MioRicettario» del tuo Drive, un file per ricetta. L'app vede solo i file che crea lei."
                            Style="{StaticResource Muted}" />
@@ -47,7 +47,7 @@
                            Text="Condividi ricette e lista della spesa con un'altra persona. Chi viene invitato usa il tuo Google Drive e la tua AI: non deve configurare niente." />
                     <Label Text="{Binding SharedFolderText}" IsVisible="{Binding SharedFolderText, Converter={StaticResource NotEmpty}}" FontAttributes="Bold" />
 
-                    <Button Text="🔑 Ho un codice di invito" Command="{Binding JoinWithCodeCommand}" />
+                    <Button Text="Ho un codice di invito" Command="{Binding JoinWithCodeCommand}" />
 
                     <Label Text="Invita una persona" FontAttributes="Bold" Margin="0,8,0,0" />
                     <Label Style="{StaticResource Muted}" Text="Scrivi il suo indirizzo Gmail: l'app crea un codice di attivazione da mandarle su WhatsApp o SMS." />
@@ -62,7 +62,7 @@
                         <Switch Grid.Column="1" IsToggled="{Binding ShowSharedAdvanced}" />
                     </Grid>
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowSharedAdvanced}">
-                        <Button Text="📖 Guida al ricettario condiviso" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                        <Button Text="Guida al ricettario condiviso" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
                                 Command="{Binding OpenHelpCommand}" CommandParameter="condiviso" />
                         <Grid ColumnDefinitions="*,Auto">
                             <Label Text="Ricettario condiviso attivo" VerticalOptions="Center" />
@@ -94,7 +94,7 @@
                         <Picker Title="Quando usarla" ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" />
                         <Entry Text="{Binding ApiKey}" Placeholder="Chiave API" IsPassword="True" />
                         <Label Text="{Binding ApiKeyHelp}" Style="{StaticResource Muted}" />
-                        <Button Text="📖 Dove trovo la chiave?" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
+                        <Button Text="Dove trovo la chiave?" Style="{StaticResource FlatButton}" HorizontalOptions="Start"
                                 Command="{Binding OpenHelpCommand}" CommandParameter="ai" />
                         <Entry Text="{Binding Model}" Placeholder="{Binding ModelPlaceholder}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
@@ -137,7 +137,7 @@
                     <Button Text="Categorie ed etichette" Style="{StaticResource SecondaryButton}" Command="{Binding OpenTaxonomyCommand}" />
                     <Label Text="Aggiungi, rinomina o elimina portate, tipologie ed etichette (le ricette si aggiornano)." Style="{StaticResource Muted}" />
                     <Button Text="Controllo ricettario: doppioni e ricette da rivedere" Style="{StaticResource SecondaryButton}" Command="{Binding OpenMaintenanceCommand}" />
-                    <Button Text="📖 Guida completa" Style="{StaticResource FlatButton}" HorizontalOptions="Start" Command="{Binding OpenHelpCommand}" CommandParameter="" />
+                    <Button Text="Guida completa" Style="{StaticResource FlatButton}" HorizontalOptions="Start" Command="{Binding OpenHelpCommand}" CommandParameter="" />
                 </VerticalStackLayout>
             </Border>
 
@@ -169,11 +169,11 @@
                     <Label Text="{Binding VersionText}" FontAttributes="Bold" />
                     <Label Text="All'avvio l'app controlla da sola se c'è una versione nuova e ti propone di installarla." Style="{StaticResource Muted}" />
                     <Button Text="Controlla aggiornamenti" Style="{StaticResource SecondaryButton}" Command="{Binding CheckUpdatesCommand}" />
-                    <Button Text="📲 Condividi l'app (WhatsApp…)" Command="{Binding ShareAppCommand}" />
+                    <Button Text="Condividi l'app (WhatsApp…)" Command="{Binding ShareAppCommand}" />
                     <Label Text="{Binding UpdateStatus}" IsVisible="{Binding UpdateStatus, Converter={StaticResource NotEmpty}}" Style="{StaticResource Muted}" />
                 </VerticalStackLayout>
             </Border>
-            <Label Text="{Binding VersionText}" Style="{StaticResource Muted}" HorizontalTextAlignment="Center" Margin="0,16" />
+            <BoxView HeightRequest="24" Color="Transparent" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

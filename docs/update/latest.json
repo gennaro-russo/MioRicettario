@@ -1,7 +1,7 @@
 {
-  "version": "1.8.2",
-  "build": 14,
+  "version": "1.9.0",
+  "build": 15,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "939bd84d9dfd28e8b70e879fa2b83d648483f4464700b4ee0d636980cb99b532",
-  "notes": "Pulsante ⛶ sempre visibile sul video (anche Instagram e Facebook) per vederlo a tutto schermo; ✕ o Indietro per tornare alla ricetta."
+  "sha256": "ddc1a064930edcf823c8f85b431503cad6e72be0d70b08ad8861d32f1f63b707",
+  "notes": "Nuova grafica: icone coerenti, titoli con carattere serif, tema scuro leggibile. Ricetta più semplice: in basso «Alla spesa» e «Cucina», il resto nel menu ⋮. Tablet: ricette in griglia con foto grandi, ingredienti e passaggi affiancati, modalità cucina a due colonne con ingredienti da spuntare. Spesa: scorri per eliminare o modificare, microfono rosso mentre ascolta."
 }

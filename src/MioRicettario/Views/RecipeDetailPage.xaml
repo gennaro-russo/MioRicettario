@@ -2,24 +2,27 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
              x:Class="MioRicettario.Views.RecipeDetailPage"
              x:DataType="vm:RecipeDetailViewModel"
              Title="{Binding Title}">
 
+    <!-- In alto solo le azioni frequenti; il resto nel menu ⋮ (Cucina e Spesa sono nella barra in basso) -->
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Preferita" IconImageSource="{FontImageSource Glyph={Binding IsFavorite, Converter={StaticResource FavoriteGlyph}}, Size=24, Color=White}"
-                     Command="{Binding ToggleFavoriteCommand}" />
-        <ToolbarItem Text="Modifica" IconImageSource="{FontImageSource Glyph='✎', Size=22, Color=White}" Command="{Binding EditCommand}" />
-        <ToolbarItem Text="Condividi" IconImageSource="{FontImageSource Glyph='⤴', Size=22, Color=White}" Command="{Binding ShareCommand}" />
-        <ToolbarItem Text="🛒" Command="{Binding AddToShoppingCommand}" />
+        <ToolbarItem Text="Preferita" Command="{Binding ToggleFavoriteCommand}"
+                     IconImageSource="{FontImageSource FontFamily={Binding IsFavorite, Converter={StaticResource FavoriteFont}}, Glyph={x:Static local:Icons.Star}, Size=24, Color=White}" />
+        <ToolbarItem Text="Modifica" Command="{Binding EditCommand}"
+                     IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Edit}, Size=24, Color=White}" />
+        <ToolbarItem Text="Condividi" Command="{Binding ShareCommand}"
+                     IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Share}, Size=24, Color=White}" />
+        <ToolbarItem Text="Foto della ricetta" Order="Secondary" Command="{Binding ChangePhotoCommand}" />
+        <ToolbarItem Text="Collega una ricetta" Order="Secondary" Command="{Binding AddLinkCommand}" />
+        <ToolbarItem Text="Mostra/nascondi video" Order="Secondary" Command="{Binding ToggleVideoCommand}" />
         <ToolbarItem Text="Stampa / PDF" Order="Secondary" Command="{Binding PrintCommand}" />
+        <ToolbarItem Text="Apri l'originale" Order="Secondary" Command="{Binding OpenSourceCommand}" />
+        <ToolbarItem Text="Rileggi dalla fonte" Order="Secondary" Command="{Binding RefreshFromSourceCommand}" />
         <ToolbarItem Text="Revisiona con l'AI" Order="Secondary" Command="{Binding AiReviewCommand}" />
         <ToolbarItem Text="Annulla revisione AI" Order="Secondary" Command="{Binding UndoAiReviewCommand}" />
-        <ToolbarItem Text="Rileggi dalla fonte" Order="Secondary" Command="{Binding RefreshFromSourceCommand}" />
-        <ToolbarItem Text="Modifica categorie" Order="Secondary" Command="{Binding EditCommand}" />
-        <ToolbarItem Text="Foto della ricetta" Order="Secondary" Command="{Binding ChangePhotoCommand}" />
-        <ToolbarItem Text="Apri l'originale" Order="Secondary" Command="{Binding OpenSourceCommand}" />
-        <ToolbarItem Text="Mostra/nascondi video" Order="Secondary" Command="{Binding ToggleVideoCommand}" />
         <ToolbarItem Text="Elimina" Order="Secondary" Command="{Binding DeleteCommand}" />
     </ContentPage.ToolbarItems>
 
@@ -32,15 +35,16 @@
         <Grid x:Name="VideoArea" BackgroundColor="Black" IsVisible="False">
             <WebView x:Name="VideoView" Navigating="OnVideoNavigating" />
             <!-- Tutto schermo per qualsiasi video (anche Instagram e Facebook) -->
-            <Button x:Name="FullscreenButton" Text="⛶" FontSize="22" Padding="0"
+            <Button x:Name="FullscreenButton" Text="{x:Static local:Icons.Fullscreen}" FontFamily="Icons" FontSize="26" Padding="0"
                     WidthRequest="44" HeightRequest="44" CornerRadius="22" Margin="0,8,8,0"
                     HorizontalOptions="End" VerticalOptions="Start"
                     BackgroundColor="#99000000" TextColor="White"
                     Clicked="OnFullscreenClicked" />
         </Grid>
 
-        <ScrollView x:Name="ContentArea">
-            <VerticalStackLayout Padding="16,12,16,32" Spacing="10">
+        <Grid x:Name="ContentArea" RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,32" Spacing="10" MaximumWidthRequest="1100">
 
                 <!-- Foto principale: tocca per cambiarla -->
                 <Border IsVisible="{Binding HasPhoto}" StrokeThickness="0" StrokeShape="RoundRectangle 12" HeightRequest="200">
@@ -56,13 +60,11 @@
                     </Label.GestureRecognizers>
                 </Label>
                 <Label Text="{Binding ClassificationText}" IsVisible="{Binding HasClassification}"
-                       TextColor="{StaticResource Primary}" FontAttributes="Bold" FontSize="13">
+                       TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" FontAttributes="Bold" FontSize="13">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding EditCommand}" />
                     </Label.GestureRecognizers>
                 </Label>
-                <Button Text="+ Portata, tipologia, etichette" Style="{StaticResource FlatButton}" HorizontalOptions="Start" FontSize="13"
-                        IsVisible="{Binding HasClassification, Converter={StaticResource InverseBool}}" Command="{Binding EditCommand}" />
                 <!-- Ricette collegate -->
                 <FlexLayout BindableLayout.ItemsSource="{Binding LinkedRecipes}" Wrap="Wrap" IsVisible="{Binding HasLinkedRecipes}">
                     <BindableLayout.ItemTemplate>
@@ -72,20 +74,18 @@
                                     <TapGestureRecognizer Command="{Binding OpenLinkedCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeDetailViewModel}}, x:DataType=vm:RecipeDetailViewModel}"
                                                           CommandParameter="{Binding .}" />
                                 </Border.GestureRecognizers>
-                                <Label Text="{Binding Title, StringFormat='🔗 {0}'}" FontSize="13" TextColor="{StaticResource Primary}" />
+                                <Label Text="{Binding Title, StringFormat='↗ {0}'}" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </FlexLayout>
-                <Button Text="🔗 Collega una ricetta" Style="{StaticResource FlatButton}" HorizontalOptions="Start" FontSize="13"
-                        Command="{Binding AddLinkCommand}" />
                 <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsRefreshing}">
                     <ActivityIndicator IsRunning="{Binding IsRefreshing}" HeightRequest="20" WidthRequest="20" />
                     <Label Text="Rileggo la ricetta…" VerticalOptions="Center" />
                 </HorizontalStackLayout>
                 <Label Text="{Binding Recipe.Description}" IsVisible="{Binding HasDescription}" MaxLines="4" LineBreakMode="TailTruncation" />
 
-                <!-- Porzioni e modalità cucina -->
+                <!-- Porzioni -->
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6" Margin="0,4">
                     <Button Grid.Column="0" Text="−" Style="{StaticResource SecondaryButton}" WidthRequest="44" Padding="0"
                             Command="{Binding DecreaseServingsCommand}" />
@@ -93,52 +93,71 @@
                            MinimumWidthRequest="96" HorizontalTextAlignment="Center" />
                     <Button Grid.Column="2" Text="+" Style="{StaticResource SecondaryButton}" WidthRequest="44" Padding="0"
                             Command="{Binding IncreaseServingsCommand}" />
-                    <Button Grid.Column="3" Text="👩‍🍳 Cucina" HorizontalOptions="End" Command="{Binding CookCommand}" />
                 </Grid>
-                <Button Text="🛒 Tutti gli ingredienti nella lista della spesa" Style="{StaticResource SecondaryButton}"
-                        Command="{Binding AddToShoppingCommand}" />
 
-                <!-- Schede -->
-                <FlexLayout Direction="Row" Wrap="NoWrap">
-                    <Button FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="2,0" Text="Ingredienti" FontSize="13" Padding="4,8" Command="{Binding ShowTabCommand}" CommandParameter="0" Style="{StaticResource SecondaryButton}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding IsIngredientsTab}" Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                                <Setter Property="TextColor" Value="White" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="2,0" Text="Passaggi" FontSize="13" Padding="4,8" Command="{Binding ShowTabCommand}" CommandParameter="1" Style="{StaticResource SecondaryButton}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding IsStepsTab}" Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                                <Setter Property="TextColor" Value="White" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="2,0" Text="Per parti" FontSize="13" Padding="4,8" Command="{Binding ShowTabCommand}" CommandParameter="3"
-                            Style="{StaticResource SecondaryButton}" IsVisible="{Binding HasParts}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding IsPartsTab}" Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                                <Setter Property="TextColor" Value="White" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button FlexLayout.Grow="1" FlexLayout.Basis="0" Margin="2,0" Text="Note" FontSize="13" Padding="4,8" Command="{Binding ShowTabCommand}" CommandParameter="2" Style="{StaticResource SecondaryButton}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding IsNotesTab}" Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                                <Setter Property="TextColor" Value="White" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </FlexLayout>
+                <!-- Schede: testo con sottolineatura -->
+                <HorizontalStackLayout Spacing="4" Margin="0,4,0,0">
+                    <Grid IsVisible="{Binding ShowIngredientsTabButton}">
+                        <Label Text="Ingredienti" Style="{StaticResource TabLabel}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsIngredientsTab}" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <BoxView HeightRequest="3" VerticalOptions="End" Color="{StaticResource Primary}" IsVisible="{Binding IsIngredientsTab}" CornerRadius="2" />
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ShowTabCommand}" CommandParameter="0" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+                    <Grid>
+                        <Label Text="Passaggi" Style="{StaticResource TabLabel}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsStepsTab}" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <BoxView HeightRequest="3" VerticalOptions="End" Color="{StaticResource Primary}" IsVisible="{Binding IsStepsTab}" CornerRadius="2" />
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ShowTabCommand}" CommandParameter="1" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+                    <Grid IsVisible="{Binding HasParts}">
+                        <Label Text="Per parti" Style="{StaticResource TabLabel}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsPartsTab}" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <BoxView HeightRequest="3" VerticalOptions="End" Color="{StaticResource Primary}" IsVisible="{Binding IsPartsTab}" CornerRadius="2" />
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ShowTabCommand}" CommandParameter="3" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+                    <Grid>
+                        <Label Text="Note" Style="{StaticResource TabLabel}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsNotesTab}" Value="True">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <BoxView HeightRequest="3" VerticalOptions="End" Color="{StaticResource Primary}" IsVisible="{Binding IsNotesTab}" CornerRadius="2" />
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ShowTabCommand}" CommandParameter="2" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+                </HorizontalStackLayout>
+                <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource Border}, Dark={StaticResource BorderDark}}" Margin="0,-10,0,4" />
 
+                <!-- Corpo: su tablet ingredienti a sinistra e schede a destra (vedi code-behind) -->
+                <Grid x:Name="Body" ColumnSpacing="28">
                 <!-- Ingredienti: tocca per spuntare; quelli di una preparazione sono rientrati sotto il suo titolo -->
-                <VerticalStackLayout IsVisible="{Binding IsIngredientsTab}" BindableLayout.ItemsSource="{Binding Ingredients}" Spacing="2">
+                <VerticalStackLayout x:Name="IngredientsPanel" IsVisible="{Binding ShowIngredients}" BindableLayout.ItemsSource="{Binding Ingredients}" Spacing="2" VerticalOptions="Start">
                     <BindableLayout.EmptyView>
-                        <Label Text="Nessun ingrediente: tocca ✎ per aggiungerli." Style="{StaticResource Muted}" Margin="0,8" />
+                        <Label Text="Nessun ingrediente: tocca la matita in alto per aggiungerli." Style="{StaticResource Muted}" Margin="0,8" />
                     </BindableLayout.EmptyView>
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:IngredientItem">
@@ -150,9 +169,9 @@
                                 </ContentView.Triggers>
                                 <Grid>
                                     <!-- Titolo di preparazione -->
-                                    <Border IsVisible="{Binding IsHeader}" StrokeThickness="0" BackgroundColor="{StaticResource SaffronLight}"
+                                    <Border IsVisible="{Binding IsHeader}" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SaffronLight}, Dark={StaticResource SaffronContainerDark}}"
                                             StrokeShape="RoundRectangle 8" Padding="10,6" Margin="0,12,0,4">
-                                        <Label Text="{Binding Text}" FontAttributes="Bold" TextColor="{StaticResource PrimaryDark}" FontSize="15" />
+                                        <Label Text="{Binding Text}" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource PrimaryOnDark}}" FontSize="15" />
                                     </Border>
                                     <!-- Ingrediente -->
                                     <Grid ColumnDefinitions="Auto,*" MinimumHeightRequest="40" IsVisible="{Binding IsItem}">
@@ -176,9 +195,9 @@
                 </VerticalStackLayout>
 
                 <!-- Procedimento: la numerazione riparte in ogni preparazione -->
-                <VerticalStackLayout IsVisible="{Binding IsStepsTab}" BindableLayout.ItemsSource="{Binding Steps}" Spacing="12">
+                <VerticalStackLayout x:Name="StepsPanel" IsVisible="{Binding IsStepsTab}" BindableLayout.ItemsSource="{Binding Steps}" Spacing="12" VerticalOptions="Start">
                     <BindableLayout.EmptyView>
-                        <Label Text="Nessun passaggio scritto: segui il video oppure tocca ✎ per aggiungerli." Style="{StaticResource Muted}" Margin="0,8" />
+                        <Label Text="Nessun passaggio scritto: segui il video oppure tocca la matita in alto per aggiungerli." Style="{StaticResource Muted}" Margin="0,8" />
                     </BindableLayout.EmptyView>
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:StepItem">
@@ -189,9 +208,9 @@
                                     </DataTrigger>
                                 </ContentView.Triggers>
                                 <Grid>
-                                    <Border IsVisible="{Binding IsHeader}" StrokeThickness="0" BackgroundColor="{StaticResource SaffronLight}"
+                                    <Border IsVisible="{Binding IsHeader}" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SaffronLight}, Dark={StaticResource SaffronContainerDark}}"
                                             StrokeShape="RoundRectangle 8" Padding="10,6" Margin="0,6,0,0">
-                                        <Label Text="{Binding DisplayText}" FontAttributes="Bold" TextColor="{StaticResource PrimaryDark}" FontSize="15" />
+                                        <Label Text="{Binding DisplayText}" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource PrimaryOnDark}}" FontSize="15" />
                                     </Border>
                                     <Grid ColumnDefinitions="36,*" ColumnSpacing="10">
                                         <Grid.Triggers>
@@ -207,7 +226,7 @@
                                         <VerticalStackLayout Grid.Column="1" Spacing="6">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <Label Text="{Binding Text}" FontSize="16" LineHeight="1.25" />
-                                                <Button Grid.Column="1" Text="📷" Style="{StaticResource FlatButton}" FontSize="16" Padding="6,0"
+                                                <Button Grid.Column="1" Text="{x:Static local:Icons.PhotoCamera}" FontFamily="Icons" Style="{StaticResource FlatButton}" FontSize="20" Padding="6,0"
                                                         VerticalOptions="Start" IsVisible="{Binding CanHavePhoto}"
                                                         Command="{Binding ChangeStepPhotoCommand, Source={RelativeSource AncestorType={x:Type vm:RecipeDetailViewModel}}, x:DataType=vm:RecipeDetailViewModel}"
                                                         CommandParameter="{Binding .}" />
@@ -224,7 +243,7 @@
                 </VerticalStackLayout>
 
                 <!-- Per preparazione: ogni parte è una piccola ricetta con i suoi ingredienti e passaggi -->
-                <VerticalStackLayout IsVisible="{Binding IsPartsTab}" BindableLayout.ItemsSource="{Binding Parts}" Spacing="14">
+                <VerticalStackLayout x:Name="PartsPanel" IsVisible="{Binding IsPartsTab}" BindableLayout.ItemsSource="{Binding Parts}" Spacing="14" VerticalOptions="Start">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:PartView">
                             <Border Style="{StaticResource Card}" Padding="0">
@@ -281,14 +300,27 @@
                 </VerticalStackLayout>
 
                 <!-- Note -->
-                <VerticalStackLayout IsVisible="{Binding IsNotesTab}" Spacing="8">
+                <VerticalStackLayout x:Name="NotesPanel" IsVisible="{Binding IsNotesTab}" Spacing="8" VerticalOptions="Start">
                     <Label Text="{Binding Recipe.Notes}" IsVisible="{Binding HasNotes}" FontSize="16" />
-                    <Label Text="Nessuna nota. Tocca ✎ per aggiungerne." IsVisible="{Binding HasNotes, Converter={StaticResource InverseBool}}" Style="{StaticResource Muted}" />
+                    <Label Text="Nessuna nota. Tocca la matita in alto per aggiungerne." IsVisible="{Binding HasNotes, Converter={StaticResource InverseBool}}" Style="{StaticResource Muted}" />
                     <Button Text="Apri la ricetta originale" Style="{StaticResource SecondaryButton}"
                             IsVisible="{Binding HasSource}" Command="{Binding OpenSourceCommand}" HorizontalOptions="Start" />
                 </VerticalStackLayout>
+                </Grid>
 
             </VerticalStackLayout>
         </ScrollView>
+
+        <!-- Azioni principali sempre a portata di pollice -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="10" Padding="16,8,16,10"
+              BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <Button Grid.Column="0" Style="{StaticResource SecondaryButton}" Command="{Binding AddToShoppingCommand}"
+                    Text="Alla spesa" ImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.AddToCart}, Size=20, Color={StaticResource Primary}}"
+                    ContentLayout="Left,8" />
+            <Button Grid.Column="1" Command="{Binding CookCommand}"
+                    Text="Cucina" ImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Skillet}, Size=20, Color=White}"
+                    ContentLayout="Left,8" />
+        </Grid>
+        </Grid>
     </Grid>
 </ContentPage>

@@ -14,7 +14,7 @@ public partial class RecipeDetailPage : ContentPage
     private readonly RecipeDetailViewModel _vm;
     private readonly SettingsService _settings;
     private VideoContent? _video;
-    private bool? _lastLandscape;
+    private (bool, bool)? _lastKey;
 
     private readonly SocialWebViewReader _reader;
 
@@ -97,12 +97,43 @@ public partial class RecipeDetailPage : ContentPage
         UpdateLayout(force: true);
     }
 
+    private bool IsVerticalVideo => _video?.Url?.Contains("instagram.com", StringComparison.OrdinalIgnoreCase) == true
+                                    || _video?.Url?.Contains("facebook.com", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Tablet: ingredienti in una colonna a sinistra quando lo spazio del testo è abbastanza largo.</summary>
+    private void UpdateBody(double contentWidth)
+    {
+        var wide = contentWidth >= 820;
+        if (_vm.IsWide == wide && Body.ColumnDefinitions.Count == (wide ? 2 : 1)) return;
+        _vm.IsWide = wide;
+        Body.ColumnDefinitions.Clear();
+        if (wide)
+        {
+            Body.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(Math.Min(360, contentWidth * 0.36))));
+            Body.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        }
+        else Body.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        var other = wide ? 1 : 0;
+        Grid.SetColumn(IngredientsPanel, 0);
+        Grid.SetColumn(StepsPanel, other);
+        Grid.SetColumn(PartsPanel, other);
+        Grid.SetColumn(NotesPanel, other);
+    }
+
     private void UpdateLayout(bool force)
     {
         if (Width <= 0 || Height <= 0) return;
-        var landscape = Width > Height;
-        if (!force && _lastLandscape == landscape) { ResizeVideoRow(landscape); return; }
-        _lastLandscape = landscape;
+        // Tablet in verticale con un reel: il video verticale sta meglio di fianco al testo che sopra.
+        var landscape = Width > Height || (Width >= 600 && IsVerticalVideo && _video is not null && _vm.IsVideoVisible);
+        var showVideoNow = _video is not null && _vm.IsVideoVisible && !_fullscreen;
+        double videoColumn = !showVideoNow || !landscape ? 0
+            : Width <= Height ? Math.Round(Height * 0.5 * 9 / 16)
+            : IsVerticalVideo ? Math.Min(Width * 0.45, Math.Round(Height * 9 / 16))
+            : Width * 1.1 / 2.1;
+        UpdateBody(Width - videoColumn - 32);
+        var key = (landscape, Width > Height);
+        if (!force && _lastKey == key) { ResizeVideoRow(landscape); return; }
+        _lastKey = key;
 
         var showVideo = _video is not null && _vm.IsVideoVisible;
         VideoArea.IsVisible = showVideo;
@@ -123,9 +154,19 @@ public partial class RecipeDetailPage : ContentPage
             return;
         }
 
-        if (landscape)
+        if (landscape && Width <= Height)
         {
-            Root.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1.1, GridUnitType.Star)));
+            Root.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(Math.Round(Height * 0.5 * 9 / 16))));
+            Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Grid.SetRow(VideoArea, 0); Grid.SetColumn(VideoArea, 0);
+            Grid.SetRow(ContentArea, 0); Grid.SetColumn(ContentArea, 1);
+        }
+        else if (landscape)
+        {
+            // Reel verticale in orizzontale: colonna stretta quanto il video, il resto al testo.
+            Root.ColumnDefinitions.Add(IsVerticalVideo
+                ? new ColumnDefinition(new GridLength(Math.Min(Width * 0.45, Math.Round(Height * 9 / 16))))
+                : new ColumnDefinition(new GridLength(1.1, GridUnitType.Star)));
             Root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             Grid.SetRow(VideoArea, 0); Grid.SetColumn(VideoArea, 0);
             Grid.SetRow(ContentArea, 0); Grid.SetColumn(ContentArea, 1);
@@ -148,8 +189,7 @@ public partial class RecipeDetailPage : ContentPage
     /// <summary>Altezza del video in verticale: 16:9 per i video classici, più alto per i reel, entro il limite impostato.</summary>
     private double VideoHeight()
     {
-        var isVertical = _video?.Url?.Contains("instagram.com", StringComparison.OrdinalIgnoreCase) == true;
-        var natural = isVertical ? Width * 1.25 : Width * 9 / 16;
+        var natural = IsVerticalVideo ? Width * 1.25 : Width * 9 / 16;
         return Math.Min(natural, Height * _settings.VideoHeightRatio);
     }
 

@@ -23,4 +23,14 @@
     <Color x:Key="Warning">#8A5A00</Color>
     <Color x:Key="WarningBackground">#FFF4D6</Color>
 
+    <!-- Varianti per il tema scuro (contrasto leggibile) -->
+    <Color x:Key="PrimaryOnDark">#F08A70</Color>
+    <Color x:Key="SaffronContainerDark">#4A3A10</Color>
+    <Color x:Key="PrimaryContainer">#FBE4DD</Color>
+    <Color x:Key="PrimaryContainerDark">#5C2216</Color>
+    <Color x:Key="WarningDark">#F3C969</Color>
+    <Color x:Key="WarningBackgroundDark">#3A2E10</Color>
+    <!-- Stella dei preferiti: lo zafferano puro su bianco si legge poco -->
+    <Color x:Key="StarLight">#B07A00</Color>
+
 </ResourceDictionary>

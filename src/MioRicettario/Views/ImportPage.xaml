@@ -8,7 +8,7 @@
 
     <Grid RowDefinitions="*,Auto">
         <ScrollView Grid.Row="0">
-            <VerticalStackLayout Padding="16" Spacing="10">
+            <VerticalStackLayout Padding="16" Spacing="10" MaximumWidthRequest="760">
 
                 <Label Text="Link o testo della ricetta" Style="{StaticResource SectionTitle}" Margin="0" />
                 <Border Style="{StaticResource Card}" Padding="8,0">
@@ -28,10 +28,10 @@
                 <Label Text="{Binding Status}" Style="{StaticResource Muted}"
                        IsVisible="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
 
-                <Border Style="{StaticResource Card}" BackgroundColor="{StaticResource WarningBackground}" Stroke="{StaticResource Saffron}"
+                <Border Style="{StaticResource Card}" BackgroundColor="{AppThemeBinding Light={StaticResource WarningBackground}, Dark={StaticResource WarningBackgroundDark}}" Stroke="{StaticResource Saffron}"
                         IsVisible="{Binding Warnings, Converter={StaticResource NotEmpty}}">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="{Binding Warnings}" TextColor="{StaticResource Warning}" />
+                        <Label Text="{Binding Warnings}" TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningDark}}" />
                         <Button Text="{Binding LoginButtonText}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start"
                                 IsVisible="{Binding IsInstagram}" Command="{Binding OpenInstagramLoginCommand}" />
                     </VerticalStackLayout>

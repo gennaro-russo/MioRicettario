@@ -22,6 +22,12 @@ public sealed partial class CookingModeViewModel(RecipeRepository repository) : 
     [ObservableProperty] public partial string ProgressText { get; set; } = "";
     [ObservableProperty] public partial double Progress { get; set; }
     [ObservableProperty] public partial string IngredientsText { get; set; } = "";
+
+    /// <summary>Ingredienti da spuntare mentre si cucina (titoli delle preparazioni compresi).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<IngredientItem> IngredientItems { get; } = [];
+
+    /// <summary>Tablet in orizzontale: ingredienti sempre visibili in una colonna accanto al passaggio.</summary>
+    [ObservableProperty] public partial bool IsWide { get; set; }
     [ObservableProperty] public partial bool ShowIngredients { get; set; }
     [ObservableProperty] public partial bool ShowVideo { get; set; }
     [ObservableProperty] public partial bool HasVideo { get; set; }
@@ -56,6 +62,13 @@ public sealed partial class CookingModeViewModel(RecipeRepository repository) : 
         var factor = _servings > 0 ? (double)_servings / baseServings : 1;
         IngredientsText = string.Join("\n", recipe.Ingredients.Select(i =>
             RecipeSections.IsHeader(i) ? "\n" + RecipeSections.HeaderName(i).ToUpperInvariant() : "• " + IngredientScaler.Scale(i, factor))).Trim();
+        IngredientItems.Clear();
+        var inSection = false;
+        foreach (var i in recipe.Ingredients)
+        {
+            if (RecipeSections.IsHeader(i)) { inSection = true; IngredientItems.Add(new IngredientItem(i)); }
+            else IngredientItems.Add(new IngredientItem(IngredientScaler.Scale(i, factor), inSection));
+        }
         HasVideo = recipe.HasVideo;
         Index = 0;
         UpdateStep();

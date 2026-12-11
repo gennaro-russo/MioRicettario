@@ -15,8 +15,8 @@
 
     <ApplicationTitle>MioRicettario</ApplicationTitle>
     <ApplicationId>com.gennaro.mioricettario</ApplicationId>
-    <ApplicationDisplayVersion>1.8.2</ApplicationDisplayVersion>
-    <ApplicationVersion>14</ApplicationVersion>
+    <ApplicationDisplayVersion>1.9.0</ApplicationDisplayVersion>
+    <ApplicationVersion>15</ApplicationVersion>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>
@@ -30,6 +30,7 @@
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#C8452E" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#C8452E" BaseSize="128,128" />
     <MauiImage Include="Resources\Images\*" />
+    <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
 
   <ItemGroup>

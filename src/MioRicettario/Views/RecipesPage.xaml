@@ -2,15 +2,88 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
              x:Class="MioRicettario.Views.RecipesPage"
              x:DataType="vm:RecipesViewModel"
              Title="Il mio ricettario">
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Seleziona" IconImageSource="{FontImageSource Glyph='☑', Size=22, Color=White}" Command="{Binding ToggleSelectingCommand}" />
-        <ToolbarItem Text="Aggiungi" IconImageSource="{FontImageSource Glyph='+', Size=26, Color=White}" Command="{Binding AddCommand}" />
-        <ToolbarItem Text="📲 Condividi l'app" Order="Secondary" Command="{Binding ShareAppCommand}" />
+        <ToolbarItem Text="Seleziona" IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Checklist}, Size=24, Color=White}" Command="{Binding ToggleSelectingCommand}" />
+        <ToolbarItem Text="Condividi l'app" Order="Secondary" Command="{Binding ShareAppCommand}" />
     </ContentPage.ToolbarItems>
+
+    <ContentPage.Resources>
+        <!-- Telefono: riga con miniatura -->
+        <DataTemplate x:Key="RowTemplate" x:DataType="vm:RecipeListItem">
+            <Border Style="{StaticResource Card}" Margin="4,5" Padding="0">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SaffronLight}, Dark={StaticResource SaffronContainerDark}}" />
+                        <Setter Property="Stroke" Value="{StaticResource Saffron}" />
+                        <Setter Property="StrokeThickness" Value="2" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenRecipeCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                                          CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="104,*,Auto" HeightRequest="104">
+                    <Image Source="placeholder_recipe.png" Aspect="AspectFill" />
+                    <Image Source="{Binding ImageUrl, Converter={StaticResource Photo}}" IsVisible="{Binding HasImage}" Aspect="AspectFill" />
+                    <Label Text="{x:Static local:Icons.Check}" FontFamily="Icons" FontSize="40" TextColor="White"
+                           BackgroundColor="#99C8452E" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                           IsVisible="{Binding IsSelected}" />
+                    <VerticalStackLayout Grid.Column="1" Padding="12,8" Spacing="3" VerticalOptions="Center">
+                        <Label Text="{Binding Title}" Style="{StaticResource CardTitle}" MaxLines="2" LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" MaxLines="1" LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding TagsText}" IsVisible="{Binding HasTags}" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" MaxLines="1" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="2" Style="{StaticResource IconButton}"
+                            Text="{x:Static local:Icons.Star}"
+                            FontFamily="{Binding IsFavorite, Converter={StaticResource FavoriteFont}}"
+                            TextColor="{AppThemeBinding Light={StaticResource StarLight}, Dark={StaticResource Saffron}}"
+                            Command="{Binding ToggleFavoriteCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                            CommandParameter="{Binding .}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Tablet: scheda con la foto grande sopra -->
+        <DataTemplate x:Key="CardTemplate" x:DataType="vm:RecipeListItem">
+            <Border Style="{StaticResource Card}" Margin="6" Padding="0">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SaffronLight}, Dark={StaticResource SaffronContainerDark}}" />
+                        <Setter Property="Stroke" Value="{StaticResource Saffron}" />
+                        <Setter Property="StrokeThickness" Value="2" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenRecipeCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                                          CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid RowDefinitions="180,Auto">
+                    <Image Source="placeholder_recipe.png" Aspect="AspectFill" />
+                    <Image Source="{Binding ImageUrl, Converter={StaticResource Photo}}" IsVisible="{Binding HasImage}" Aspect="AspectFill" />
+                    <Label Text="{x:Static local:Icons.Check}" FontFamily="Icons" FontSize="56" TextColor="White"
+                           BackgroundColor="#99C8452E" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                           IsVisible="{Binding IsSelected}" />
+                    <Button Style="{StaticResource IconButton}" HorizontalOptions="End" VerticalOptions="Start" Margin="6"
+                            BackgroundColor="#80000000"
+                            Text="{x:Static local:Icons.Star}"
+                            FontFamily="{Binding IsFavorite, Converter={StaticResource FavoriteFont}}"
+                            TextColor="{StaticResource Saffron}"
+                            Command="{Binding ToggleFavoriteCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
+                            CommandParameter="{Binding .}" />
+                    <VerticalStackLayout Grid.Row="1" Padding="14,10,14,12" Spacing="3">
+                        <Label Text="{Binding Title}" Style="{StaticResource CardTitle}" MaxLines="2" LineBreakMode="TailTruncation" HeightRequest="46" />
+                        <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" MaxLines="1" LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding TagsText}" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" MaxLines="1" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
 
@@ -90,61 +163,19 @@
                      IsRefreshing="{Binding IsRefreshing}"
                      Command="{Binding RefreshCommand}"
                      RefreshColor="{StaticResource Primary}">
-            <CollectionView ItemsSource="{Binding Recipes}"
+            <CollectionView x:Name="RecipeList"
+                            ItemsSource="{Binding Recipes}"
+                            ItemTemplate="{StaticResource RowTemplate}"
                             SelectionMode="None"
                             Margin="8,0">
                 <CollectionView.EmptyView>
-                    <ContentView>
-                        <Label Text="{Binding EmptyMessage}"
-                               Style="{StaticResource Muted}"
-                               FontSize="15"
-                               HorizontalTextAlignment="Center"
-                               VerticalOptions="Center"
-                               Margin="32" />
-                    </ContentView>
+                    <VerticalStackLayout Padding="32" Spacing="12" VerticalOptions="Center">
+                        <Label Text="{x:Static local:Icons.MenuBook}" FontFamily="Icons" FontSize="64" HorizontalOptions="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                        <Label Text="{Binding EmptyMessage}" Style="{StaticResource Muted}" FontSize="15" HorizontalTextAlignment="Center" />
+                        <Button Text="Aggiungi una ricetta" HorizontalOptions="Center" Command="{Binding AddCommand}" />
+                    </VerticalStackLayout>
                 </CollectionView.EmptyView>
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:RecipeListItem">
-                        <Border Style="{StaticResource Card}" Margin="4,5" Padding="0">
-                            <Border.Triggers>
-                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{StaticResource SaffronLight}" />
-                                    <Setter Property="Stroke" Value="{StaticResource Saffron}" />
-                                    <Setter Property="StrokeThickness" Value="2" />
-                                </DataTrigger>
-                            </Border.Triggers>
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding OpenRecipeCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
-                                                      CommandParameter="{Binding .}" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="88,*,Auto" HeightRequest="92">
-                                <Image Grid.Column="0"
-                                       Source="placeholder_recipe.png"
-                                       Aspect="AspectFill" />
-                                <Image Grid.Column="0"
-                                       Source="{Binding ImageUrl, Converter={StaticResource Photo}}"
-                                       IsVisible="{Binding HasImage}"
-                                       Aspect="AspectFill" />
-                                <Label Grid.Column="0" Text="✓" FontSize="34" FontAttributes="Bold" TextColor="White"
-                                       BackgroundColor="#99C8452E" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
-                                       IsVisible="{Binding IsSelected}" />
-                                <VerticalStackLayout Grid.Column="1" Padding="12,8" Spacing="4" VerticalOptions="Center">
-                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="16" MaxLines="2" LineBreakMode="TailTruncation" />
-                                    <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" MaxLines="1" LineBreakMode="TailTruncation" />
-                                    <Label Text="{Binding TagsText}" IsVisible="{Binding HasTags}" FontSize="12" TextColor="{StaticResource Primary}" MaxLines="1" LineBreakMode="TailTruncation" />
-                                </VerticalStackLayout>
-                                <Button Grid.Column="2"
-                                        Text="{Binding IsFavorite, Converter={StaticResource FavoriteGlyph}}"
-                                        Style="{StaticResource FlatButton}"
-                                        TextColor="{StaticResource Saffron}"
-                                        FontSize="24"
-                                        WidthRequest="52"
-                                        Command="{Binding ToggleFavoriteCommand, Source={RelativeSource AncestorType={x:Type vm:RecipesViewModel}}, x:DataType=vm:RecipesViewModel}"
-                                        CommandParameter="{Binding .}" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
             </CollectionView>
         </RefreshView>
 
@@ -159,7 +190,8 @@
 
         <Button Grid.Row="4"
                 IsVisible="{Binding IsSelecting, Converter={StaticResource InverseBool}}"
-                Text="+"
+                Text="{x:Static local:Icons.Add}"
+                FontFamily="Icons"
                 FontSize="30"
                 Padding="0"
                 WidthRequest="60"

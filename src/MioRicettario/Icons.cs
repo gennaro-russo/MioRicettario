@@ -1,0 +1,66 @@
+namespace MioRicettario;
+
+/// <summary>Icone Material Symbols Rounded (font "Icons", e "IconsFilled" per le versioni piene). Uso in XAML: Text="{x:Static local:Icons.Cart}".</summary>
+public static class Icons
+{
+    public const string Add = "\uE145";
+    public const string Edit = "\uF097";
+    public const string Share = "\uE80D";
+    public const string Delete = "\uE92E";
+    public const string Star = "\uF09A";
+    public const string Cart = "\uE8CC";
+    public const string AddToCart = "\uE854";
+    public const string Mic = "\uE31D";
+    public const string Checked = "\uE9DE";
+    public const string Unchecked = "\uE835";
+    public const string Checklist = "\uE6B1";
+    public const string Search = "\uEF7A";
+    public const string Settings = "\uE8B8";
+    public const string More = "\uE5D4";
+    public const string Fullscreen = "\uE5D0";
+    public const string Close = "\uE5CD";
+    public const string PlayArrow = "\uE037";
+    public const string PhotoCamera = "\uE412";
+    public const string Link = "\uE250";
+    public const string MenuBook = "\uEA19";
+    public const string Restaurant = "\uE56C";
+    public const string SoupKitchen = "\uE7D3";
+    public const string Key = "\uE73C";
+    public const string ShareUp = "\uE6B8";
+    public const string Refresh = "\uE5D5";
+    public const string Ai = "\uE65F";
+    public const string Undo = "\uE166";
+    public const string Print = "\uE8AD";
+    public const string OpenInNew = "\uE89E";
+    public const string ContentPaste = "\uE14F";
+    public const string EditNote = "\uE745";
+    public const string Chat = "\uE0C9";
+    public const string Help = "\uE8FD";
+    public const string Remove = "\uE15B";
+    public const string Skillet = "\uF543";
+    public const string Tune = "\uE429";
+    public const string Favorite = "\uE87E";
+    public const string FilterList = "\uE152";
+    public const string Cooking = "\uE2B6";
+    public const string ArrowBack = "\uE5C4";
+    public const string ArrowForward = "\uE5C8";
+    public const string ChevronLeft = "\uE5CB";
+    public const string ChevronRight = "\uE5CC";
+    public const string Check = "\uE668";
+    public const string Sync = "\uE627";
+    public const string Cloud = "\uF15C";
+    public const string Person = "\uF0D3";
+    public const string Group = "\uEA21";
+    public const string Videocam = "\uE04B";
+    public const string Image = "\uE3F4";
+    public const string RestaurantMenu = "\uE561";
+    public const string Timer = "\uE425";
+    public const string Upload = "\uF09B";
+    public const string Download = "\uF090";
+    public const string SelectCheckBox = "\uF1FE";
+    public const string RadioButtonUnchecked = "\uE836";
+    public const string CheckCircle = "\uF0BE";
+    public const string Lightbulb = "\uE90F";
+    public const string Tablet = "\uE32F";
+    public const string Info = "\uE88E";
+}

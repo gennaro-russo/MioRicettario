@@ -2,22 +2,23 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
              x:Class="MioRicettario.Views.EditRecipePage"
              x:DataType="vm:EditRecipeViewModel"
              Title="{Binding PageTitle}">
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Salva" IconImageSource="{FontImageSource Glyph='✓', Size=24, Color=White}" Command="{Binding SaveCommand}" />
+        <ToolbarItem Text="Salva" IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Check}, Size=24, Color=White}" Command="{Binding SaveCommand}" />
     </ContentPage.ToolbarItems>
 
     <ScrollView>
-        <VerticalStackLayout Padding="16" Spacing="6">
+        <VerticalStackLayout Padding="16" Spacing="6" MaximumWidthRequest="760">
 
             <Label Text="Foto" Style="{StaticResource SectionTitle}" />
             <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" HeightRequest="180" IsVisible="{Binding HasPhotoPreview}">
                 <Image Source="{Binding PhotoPreview, Converter={StaticResource Photo}}" Aspect="AspectFill" />
             </Border>
-            <Button Text="📷 Scegli o scatta la foto" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding ChoosePhotoCommand}" />
+            <Button Text="Scegli o scatta la foto" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Command="{Binding ChoosePhotoCommand}" />
             <Label Text="Le foto dei singoli passaggi si aggiungono dal dettaglio della ricetta, con 📷 accanto a ogni passaggio." Style="{StaticResource Muted}" />
 
             <Label Text="Titolo" Style="{StaticResource SectionTitle}" />

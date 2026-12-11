@@ -13,7 +13,13 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("MaterialSymbols.ttf", "Icons");
+                fonts.AddFont("MaterialSymbolsFilled.ttf", "IconsFilled");
+                fonts.AddFont("LoraSemiBold.ttf", "Serif");
+            });
 #if ANDROID
         Platforms.Droid.WebViewSetup.Configure();
 #endif

@@ -76,8 +76,21 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
     public partial int Servings { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIngredientsTab), nameof(IsStepsTab), nameof(IsNotesTab), nameof(IsPartsTab))]
+    [NotifyPropertyChangedFor(nameof(IsIngredientsTab), nameof(IsStepsTab), nameof(IsNotesTab), nameof(IsPartsTab), nameof(ShowIngredients))]
     public partial int SelectedTab { get; set; }
+
+    /// <summary>Schermo largo (tablet): ingredienti sempre visibili in una colonna a sinistra, schede a destra.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowIngredients), nameof(ShowIngredientsTabButton))]
+    public partial bool IsWide { get; set; }
+
+    public bool ShowIngredients => IsWide || IsIngredientsTab;
+    public bool ShowIngredientsTabButton => !IsWide;
+
+    partial void OnIsWideChanged(bool value)
+    {
+        if (value && SelectedTab == 0) SelectedTab = HasParts ? 3 : 1;
+    }
 
     [ObservableProperty]
     public partial bool IsVideoVisible { get; set; } = true;
@@ -150,7 +163,7 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
 
         // Le ricette con più preparazioni si aprono sulla vista "per preparazione".
         if (firstLoad && HasParts) SelectedTab = 3;
-        if (!HasParts && SelectedTab == 3) SelectedTab = 0;
+        if (!HasParts && SelectedTab == 3) SelectedTab = IsWide ? 1 : 0;
 
         if (videoChanged) VideoChanged?.Invoke(this, VideoPresenter.For(recipe));
     }
