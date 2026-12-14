@@ -47,6 +47,16 @@ public sealed partial class SocialWebViewReader : ISocialPostReader
         "login:!!document.querySelector('input[name=\"email\"]')&&!!document.querySelector('input[name=\"pass\"]')};" +
         "return btoa(unescape(encodeURIComponent(JSON.stringify(o))));}catch(e){return '';}})()";
 
+    // Player/post incorporabile di Facebook: è pubblico (non serve l'accesso) e con show_text mostra il testo del post.
+    private const string PluginScript =
+        "(function(){try{" +
+        "document.querySelectorAll('div[role=button],span[role=button]').forEach(function(b){var t=(b.innerText||'').trim().toLowerCase();if(t==='altro'||t==='see more'||t==='mostra altro'||t==='…altro'||t==='... altro'){try{b.click();}catch(e){}}});" +
+        "var m=function(p){var e=document.querySelector('meta[property=\"'+p+'\"]');return e?e.content:'';};" +
+        "var best='';document.querySelectorAll('[data-testid=post_message],.userContent,p,div[dir=auto]').forEach(function(e){var t=(e.innerText||'').trim();if(t.length>best.length&&t.length<12000)best=t;});" +
+        "var all=(document.body&&document.body.innerText||'').trim();" +
+        "var o={caption:best.length>80?best:all,og:m('og:description'),title:m('og:title'),image:m('og:image'),url:location.href};" +
+        "return btoa(unescape(encodeURIComponent(JSON.stringify(o))));}catch(e){return '';}})()";
+
     public Task<SocialPostData?> ReadAsync(SharedLink link, CancellationToken ct)
     {
         if (_host is null) return Task.FromResult<SocialPostData?>(null);
@@ -61,15 +71,33 @@ public sealed partial class SocialWebViewReader : ISocialPostReader
         var host = _host!;
         var node = await LoadAndEvaluateAsync(host, link.Url.ToString(), FacebookScript,
             n => (n?["caption"]?.ToString()?.Length ?? 0) > 80, ct);
-        if (node is null) return null;
 
-        var caption = NullIfEmpty(node["caption"]?.ToString());
-        var og = NullIfEmpty(node["og"]?.ToString());
+        var caption = NullIfEmpty(node?["caption"]?.ToString());
+        var og = NullIfEmpty(node?["og"]?.ToString());
         // Il testo dalla pagina è più completo; la descrizione og: è spesso tagliata ma è un buon ripiego.
         if (caption is null || (og is not null && og.Length > caption.Length)) caption = og;
+        var title = NullIfEmpty(node?["title"]?.ToString());
+        var image = NullIfEmpty(node?["image"]?.ToString());
+        var finalUrl = NullIfEmpty(node?["url"]?.ToString());
+        if (finalUrl is not null && (finalUrl.Contains("/login") || finalUrl.Contains("checkpoint"))) finalUrl = null;
 
-        var title = NullIfEmpty(node["title"]?.ToString());
-        return new SocialPostData(caption, title, NullIfEmpty(node["image"]?.ToString()), NullIfEmpty(node["url"]?.ToString()));
+        // Link "condividi" (facebook.com/share/v/…), reel o pagina che chiede l'accesso: provo il player
+        // incorporabile di Facebook, che è pubblico e mostra il testo del post.
+        if ((caption?.Length ?? 0) < 120)
+        {
+            var target = finalUrl ?? link.Url.ToString();
+            var plugin = SourceDetector.IsFacebookVideo(target) || SourceDetector.IsFacebookVideo(link.Url.ToString())
+                ? $"https://www.facebook.com/plugins/video.php?href={Uri.EscapeDataString(target)}&show_text=true&width=500"
+                : $"https://www.facebook.com/plugins/post.php?href={Uri.EscapeDataString(target)}&show_text=true&width=500";
+            var embedded = await LoadAndEvaluateAsync(host, plugin, PluginScript,
+                n => (n?["caption"]?.ToString()?.Length ?? 0) > 120, ct);
+            var text = CleanPluginText(embedded?["caption"]?.ToString());
+            if (text is not null && text.Length > (caption?.Length ?? 0)) caption = text;
+            image ??= NullIfEmpty(embedded?["image"]?.ToString());
+        }
+
+        if (caption is null && image is null && title is null) return null;
+        return new SocialPostData(caption, title, image, finalUrl);
     }
 
     private async Task<SocialPostData?> ReadOnMainThreadAsync(SharedLink link, CancellationToken ct)
@@ -100,6 +128,20 @@ public sealed partial class SocialWebViewReader : ISocialPostReader
         }
 
         return author is null && image is null ? null : new SocialPostData(null, author, image);
+    }
+
+    /// <summary>Toglie dal testo del player di Facebook le scritte dell'interfaccia (Mi piace, Guarda su Facebook…).</summary>
+    private static string? CleanPluginText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        string[] junk = ["facebook", "guarda su facebook", "watch on facebook", "mi piace", "like", "commenta", "comment", "condividi", "share",
+            "segui", "follow", "altro", "see more", "accedi", "log in", "crea nuovo account", "visualizzazioni", "views"];
+        var lines = text.Split('\n').Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !junk.Contains(l.ToLowerInvariant()))
+            .Where(l => !System.Text.RegularExpressions.Regex.IsMatch(l, @"^[\d.,]+\s*(k|mila|mln)?\s*(mi piace|commenti|condivisioni|visualizzazioni|views|likes|comments|shares)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            .ToList();
+        var clean = string.Join("\n", lines).Trim();
+        return clean.Length == 0 ? null : clean;
     }
 
     private static async Task<JsonNode?> LoadAndEvaluateAsync(WebView host, string url, string script,

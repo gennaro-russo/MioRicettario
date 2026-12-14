@@ -267,8 +267,13 @@ public sealed class RecipeImporter(HttpClient http, IAiRecipeExtractor ai, ISoci
             post = await socialReader.ReadAsync(link, ct);
 
         var finalUrl = post?.FinalUrl ?? link.Url.ToString();
-        if (Uri.TryCreate(finalUrl, UriKind.Absolute, out var final) && final.Host.Contains("facebook.com"))
-            draft.SourceUrl = final.GetLeftPart(UriPartial.Path);
+        if (Uri.TryCreate(finalUrl, UriKind.Absolute, out var final) && final.Host.Contains("facebook.com")
+            && !final.AbsolutePath.Contains("/login") && !final.AbsolutePath.Contains("/checkpoint"))
+        {
+            // Per /watch?v=… e permalink.php?story_fbid=… l'identificativo è nella query: va tenuto.
+            var keepQuery = final.Query.Contains("v=") || final.Query.Contains("story_fbid=");
+            draft.SourceUrl = keepQuery ? final.GetLeftPart(UriPartial.Path) + KeepIds(final.Query) : final.GetLeftPart(UriPartial.Path);
+        }
         if (SourceDetector.IsFacebookVideo(finalUrl) || SourceDetector.IsFacebookVideo(link.Url.ToString()))
             draft.VideoEmbedUrl = SourceDetector.FacebookVideoEmbedUrl(draft.SourceUrl!);
 
@@ -286,6 +291,14 @@ public sealed class RecipeImporter(HttpClient http, IAiRecipeExtractor ai, ISoci
         if (string.IsNullOrWhiteSpace(result.Recipe.Title))
             result.Recipe.Title = post.Author is null ? "Ricetta da Facebook" : $"Ricetta di {post.Author}";
         return result;
+    }
+
+    private static string KeepIds(string query)
+    {
+        var keep = query.TrimStart('?').Split('&')
+            .Where(p => p.StartsWith("v=") || p.StartsWith("story_fbid=") || p.StartsWith("id="));
+        var q = string.Join("&", keep);
+        return q.Length == 0 ? "" : "?" + q;
     }
 
     // ---------- YouTube ----------
