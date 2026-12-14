@@ -103,6 +103,7 @@ public sealed partial class ImportViewModel(RecipeImporter importer, RecipeRepos
         IsBusy = true;
         Warnings = null;
         _lastSource = link.Source;
+        _lastUrl = link.Url.ToString();
         IsInstagram = link.Source is RecipeSource.Instagram or RecipeSource.Facebook;
         OnPropertyChanged(nameof(LoginButtonText));
         Status = link.Source switch
@@ -210,6 +211,22 @@ public sealed partial class ImportViewModel(RecipeImporter importer, RecipeRepos
         Shell.Current.GoToAsync($"{nameof(SocialLoginPage)}?site={(_lastSource == RecipeSource.Facebook ? "facebook" : "instagram")}");
 
     private RecipeSource _lastSource;
+    private string? _lastUrl;
+
+    /// <summary>
+    /// Apre il post dentro l'app (con l'accesso fatto): l'utente vede la pagina, espande «Altro» se serve
+    /// e tocca «Usa questo testo». Funziona anche quando la lettura automatica non trova il testo.
+    /// </summary>
+    [RelayCommand]
+    private async Task OpenPostAsync()
+    {
+        if (_lastUrl is null) return;
+        var text = await SocialLoginPage.PickTextAsync(_lastUrl, _lastSource == RecipeSource.Facebook);
+        if (string.IsNullOrWhiteSpace(text)) return;
+        RawText = text.Trim();
+        ShowTextEditor = true;
+        await RunTextImportAsync(forceAi: false, draft: Preview);
+    }
 
     public string LoginButtonText => _lastSource == RecipeSource.Facebook ? "Accedi a Facebook" : "Accedi a Instagram";
 

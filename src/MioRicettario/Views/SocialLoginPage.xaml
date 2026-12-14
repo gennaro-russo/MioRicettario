@@ -10,7 +10,7 @@
         <WebView Grid.Row="1" x:Name="LoginView" Navigating="OnNavigating" />
         <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8" Padding="16">
             <Button Grid.Column="0" Text="Ricarica" Style="{StaticResource SecondaryButton}" Clicked="OnReloadClicked" />
-            <Button Grid.Column="1" Text="Fatto" Clicked="OnDoneClicked" />
+            <Button Grid.Column="1" x:Name="DoneButton" Text="Fatto" Clicked="OnDoneClicked" />
         </Grid>
     </Grid>
 </ContentPage>

@@ -1,7 +1,7 @@
 {
-  "version": "1.9.2",
-  "build": 17,
+  "version": "1.9.3",
+  "build": 18,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "3522030e82efcb53a08eb5a01b851082d6ecc0d58c44bccd09767480323f6046",
-  "notes": "AI: se il servizio è sovraccarico riprova da sola e mostra un messaggio chiaro. Facebook: non scambia più la pagina «Video non disponibile» per il testo della ricetta."
+  "sha256": "6f914967e0905eb2303783e948d7a664a217613127f6c8253262268eb3173b65",
+  "notes": "Importazione da Instagram e Facebook: nuovo pulsante «Apri il post e prendi il testo», per vedere il post dentro l'app e usarne il testo con un tocco quando la lettura automatica non ci riesce."
 }
