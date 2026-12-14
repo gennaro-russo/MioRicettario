@@ -134,6 +134,10 @@ public sealed partial class SocialWebViewReader : ISocialPostReader
     private static string? CleanPluginText(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
+        // Pagina d'errore del player (video privato, non incorporabile o rimosso): non è il testo della ricetta.
+        string[] errors = ["video non disponibile", "video unavailable", "contenuto non è disponibile", "content isn't available",
+            "non abbia il permesso", "don't have permission", "questo video non esista", "this video may no longer exist"];
+        if (text.Length < 400 && errors.Any(e => text.Contains(e, StringComparison.OrdinalIgnoreCase))) return null;
         string[] junk = ["facebook", "guarda su facebook", "watch on facebook", "mi piace", "like", "commenta", "comment", "condividi", "share",
             "segui", "follow", "altro", "see more", "accedi", "log in", "crea nuovo account", "visualizzazioni", "views"];
         var lines = text.Split('\n').Select(l => l.Trim())

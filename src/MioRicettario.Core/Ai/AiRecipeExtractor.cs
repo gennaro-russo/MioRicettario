@@ -120,13 +120,26 @@ public sealed class AiRecipeExtractor(HttpClient http) : IAiRecipeExtractor
                      "Tipologie: " + string.Join(", ", lists.Diets) + "\n" +
                      "Etichette: " + string.Join(", ", lists.Tags) + "\n" +
                      content;
-        var json = settings.Provider switch
+        // Se il servizio è sovraccarico (503) riprovo un paio di volte con una pausa crescente.
+        string json;
+        for (var attempt = 1; ; attempt++)
         {
-            AiProvider.Gemini => await CallGeminiAsync(prompt, settings, ct),
-            AiProvider.Claude => await CallClaudeAsync(prompt, settings, ct),
-            AiProvider.OpenAI => await CallOpenAiAsync(prompt, settings, ct),
-            _ => throw new InvalidOperationException("Provider AI non valido."),
-        };
+            try
+            {
+                json = settings.Provider switch
+                {
+                    AiProvider.Gemini => await CallGeminiAsync(prompt, settings, ct),
+                    AiProvider.Claude => await CallClaudeAsync(prompt, settings, ct),
+                    AiProvider.OpenAI => await CallOpenAiAsync(prompt, settings, ct),
+                    _ => throw new InvalidOperationException("Provider AI non valido."),
+                };
+                break;
+            }
+            catch (AiException ex) when (ex.IsTransient && attempt < 3)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(attempt * 3), ct);
+            }
+        }
         return ParseResponse(json);
     }
 
@@ -186,15 +199,19 @@ public sealed class AiRecipeExtractor(HttpClient http) : IAiRecipeExtractor
         var body = await resp.Content.ReadAsStringAsync(ct);
         if (!resp.IsSuccessStatusCode)
         {
-            var msg = (int)resp.StatusCode switch
+            var code = (int)resp.StatusCode;
+            var transient = code is 500 or 502 or 503 or 504 or 529;
+            var msg = code switch
             {
                 400 => "Richiesta non valida: controlla il nome del modello.",
                 401 or 403 => "Chiave API non valida o senza permessi.",
                 404 => "Modello non trovato: controlla il nome del modello nelle Impostazioni.",
                 429 => "Limite di richieste raggiunto o credito esaurito.",
-                _ => $"Errore del servizio AI ({(int)resp.StatusCode}).",
+                _ when transient => "Il servizio AI è sovraccarico in questo momento (capita ogni tanto): riprova tra qualche minuto.",
+                _ => $"Errore del servizio AI ({code}).",
             };
-            throw new AiException(msg + " " + Truncate(body, 300));
+            // Il testo tecnico serve solo quando aiuta a capire (es. nome del modello sbagliato).
+            throw new AiException(transient || code is 429 ? msg : msg + " " + Truncate(body, 300)) { IsTransient = transient };
         }
         return body;
     }
@@ -245,4 +262,8 @@ public sealed class AiRecipeExtractor(HttpClient http) : IAiRecipeExtractor
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 }
 
-public sealed class AiException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class AiException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>Errore temporaneo del servizio (sovraccarico): ha senso riprovare.</summary>
+    public bool IsTransient { get; init; }
+}

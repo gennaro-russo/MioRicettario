@@ -1,7 +1,7 @@
 {
-  "version": "1.9.1",
-  "build": 16,
+  "version": "1.9.2",
+  "build": 17,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "94d36650e43cbf34ceae83b12f5cca8807bc40634e537f4e47990d06d910e026",
-  "notes": "Facebook: importazione dai link «Condividi» (facebook.com/share/v/…) e dai reel anche senza accesso, leggendo il testo dal player pubblico di Facebook."
+  "sha256": "3522030e82efcb53a08eb5a01b851082d6ecc0d58c44bccd09767480323f6046",
+  "notes": "AI: se il servizio è sovraccarico riprova da sola e mostra un messaggio chiaro. Facebook: non scambia più la pagina «Video non disponibile» per il testo della ricetta."
 }
