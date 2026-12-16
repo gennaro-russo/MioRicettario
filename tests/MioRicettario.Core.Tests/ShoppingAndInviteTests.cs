@@ -37,7 +37,7 @@ public class ShoppingTests
         Assert.Equal(3, items.Count);
         Assert.Equal("700 g", items.Single(i => i.Name == "farina 00").Quantity);
         Assert.Equal("4", items.Single(i => i.Name == "uova").Quantity);
-        Assert.All(items, i => Assert.Equal(["Crostata"], i.ForRecipes));
+        Assert.All(items, i => Assert.Equal(["Crostata (8 porz.)"], i.ForRecipes));
     }
 
     [Fact]

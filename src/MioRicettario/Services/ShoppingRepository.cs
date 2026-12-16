@@ -78,6 +78,38 @@ public sealed class ShoppingRepository(SettingsService settings)
         return removed;
     });
 
+    /// <summary>
+    /// Unisce la lista remota con quella del telefono tenendo il blocco: una voce spuntata proprio
+    /// durante la sincronizzazione non viene persa. Restituisce il JSON unito (da caricare su Drive).
+    /// </summary>
+    public async Task<string> MergeFromSyncAsync(List<ShoppingItem> remote)
+    {
+        string json;
+        bool changed;
+        await _lock.WaitAsync();
+        try
+        {
+            var local = await LoadUnlockedAsync();
+            var before = ShoppingListSync.Serialize(local);
+            var merged = ShoppingListSync.Merge(local, remote);
+            json = ShoppingListSync.Serialize(merged);
+            changed = json != before;
+            if (changed)
+            {
+                _items = merged;
+                await SaveAsync();
+            }
+        }
+        finally { _lock.Release(); }
+        if (changed)
+        {
+            LastChangeFromSync = true;
+            try { Changed?.Invoke(this, EventArgs.Empty); }
+            finally { LastChangeFromSync = false; }
+        }
+        return json;
+    }
+
     /// <summary>Sostituisce la lista con quella unita dalla sincronizzazione.</summary>
     public async Task ReplaceFromSyncAsync(List<ShoppingItem> merged)
     {

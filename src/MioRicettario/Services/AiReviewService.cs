@@ -32,6 +32,7 @@ public sealed class AiReviewService
     }
 
     public bool IsRunning => _running.CurrentCount == 0;
+    private DateTime _lastAutomaticRun = DateTime.MinValue;
 
     /// <summary>Quante ricette non sono ancora state revisionate.</summary>
     public async Task<int> CountPendingAsync() =>
@@ -43,6 +44,10 @@ public sealed class AiReviewService
     public async Task<string?> RunBatchAsync(bool automatic, CancellationToken ct = default)
     {
         if (automatic && (!_settings.AiAutoReview || !_settings.IsFolderOwner)) return null;
+        // In automatico al massimo un gruppo ogni 30 minuti: i salvataggi della revisione fanno ripartire
+        // la sincronizzazione, che altrimenti farebbe partire subito il gruppo successivo.
+        if (automatic && DateTime.UtcNow - _lastAutomaticRun < TimeSpan.FromMinutes(30)) return null;
+        if (automatic) _lastAutomaticRun = DateTime.UtcNow;
         var ai = await _settings.GetAiSettingsAsync();
         if (!ai.IsUsable || ai.Mode == AiMode.Disattivata) return automatic ? null : "Configura prima l'AI nelle Impostazioni.";
         if (!await _running.WaitAsync(0, ct)) return "Revisione già in corso.";
@@ -73,7 +78,8 @@ public sealed class AiReviewService
                     stop = "limite di richieste dell'AI raggiunto, riprendo più tardi";
                     break;
                 }
-                catch (Exception ex) when (ex is AiException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+                catch (Exception ex) when (ex is AiException or HttpRequestException or TaskCanceledException
+                                               or System.Text.Json.JsonException or InvalidOperationException && !ct.IsCancellationRequested)
                 {
                     if (++errors >= 3) { stop = "l'AI non risponde: " + ex.Message; break; }
                 }
@@ -94,11 +100,14 @@ public sealed class AiReviewService
     {
         var ai = await _settings.GetAiSettingsAsync();
         if (!ai.IsUsable) throw new InvalidOperationException("Configura prima l'AI nelle Impostazioni.");
-        var copy = recipe.Clone();
+        var start = await _repository.GetAsync(recipe.Id) ?? recipe;
+        var copy = start.Clone();
         var review = await _ai.ReviewAsync(copy, ai, _settings.GetTaxonomy(), ct);
         _settings.AiReviewsToday++;
         var outcome = RecipeAiReview.Apply(copy, review, _settings.GetTaxonomy());
-        if (outcome.Changed) await SaveBackupAsync(recipe);
+        if (!await IsUnchangedAsync(start))
+            throw new InvalidOperationException("La ricetta è stata modificata mentre l'AI lavorava: riprova.");
+        if (outcome.Changed) await SaveBackupAsync(start);
         await _repository.SaveAsync(copy);
         return outcome;
     }
@@ -113,10 +122,16 @@ public sealed class AiReviewService
         _settings.AiReviewsToday++;
         var copy = current.Clone();
         var outcome = RecipeAiReview.Apply(copy, review, lists);
+        // Mentre l'AI rispondeva la ricetta può essere cambiata (modifica dell'utente o arrivata dalla
+        // sincronizzazione): in quel caso non salvo, la rivedrò al prossimo giro.
+        if (!await IsUnchangedAsync(current)) return false;
         if (outcome.Changed) await SaveBackupAsync(current);
         await _repository.SaveAsync(copy);
         return outcome.Changed;
     }
+
+    private async Task<bool> IsUnchangedAsync(Recipe original) =>
+        await _repository.GetAsync(original.Id) is { } now && now.UpdatedAtUtc == original.UpdatedAtUtc && !now.IsDeleted;
 
     // ---------- Copia di sicurezza per annullare ----------
 

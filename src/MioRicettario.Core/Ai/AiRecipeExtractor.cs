@@ -139,8 +139,17 @@ public sealed class AiRecipeExtractor(HttpClient http) : IAiRecipeExtractor
             {
                 await Task.Delay(TimeSpan.FromSeconds(attempt * 3), ct);
             }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException && settings.Provider != AiProvider.Nessuno)
+            {
+                // Risposta 200 ma non nel formato atteso (es. pagina HTML di un proxy, JSON strano).
+                throw new AiException("Risposta dell'AI non valida: riprova più tardi.", ex);
+            }
         }
-        return ParseResponse(json);
+        try { return ParseResponse(json); }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            throw new AiException("L'AI non ha restituito una ricetta nel formato atteso.", ex);
+        }
     }
 
     private async Task<string> CallGeminiAsync(string prompt, AiSettings s, CancellationToken ct)

@@ -41,6 +41,15 @@ public static class MauiProgram
         builder.Services.AddSingleton<SyncService>();
         builder.Services.AddSingleton<UpdateService>();
         builder.Services.AddSingleton<ShoppingRepository>();
+        builder.Services.AddSingleton<MenuRepository>();
+        builder.Services.AddSingleton<MenusViewModel>();
+        builder.Services.AddSingleton<MenusPage>();
+        builder.Services.AddTransient<MenuDetailViewModel>();
+        builder.Services.AddTransient<MenuDetailPage>();
+        builder.Services.AddTransient<MenuRecipePickerViewModel>();
+        builder.Services.AddTransient<MenuRecipePickerPage>();
+        builder.Services.AddTransient<MenuShoppingViewModel>();
+        builder.Services.AddTransient<MenuShoppingPage>();
         builder.Services.AddSingleton<AiReviewService>();
         builder.Services.AddSingleton<ShoppingListViewModel>();
         builder.Services.AddSingleton<ShoppingListPage>();

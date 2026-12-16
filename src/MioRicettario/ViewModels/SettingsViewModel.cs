@@ -359,7 +359,8 @@ public sealed partial class SettingsViewModel : ObservableObject
                 $"Google ha mandato un'email a {email}: non serve aprirla.\n\n" +
                 "Ora manda il codice su un altro canale (WhatsApp, SMS…). Sul suo telefono: installa MioRicettario, " +
                 "apri Impostazioni → «Ho un codice di invito» e incolla il messaggio. " +
-                "Dovrà accedere con l'account Google " + email + ".",
+                "Dovrà accedere con l'account Google " + email + ".\n\n" +
+                "Nota: chi inviti userà anche la tua chiave AI, che sarà leggibile da chi ha accesso al ricettario.",
                 "Invia il codice", "Chiudi");
             if (send) await Share.Default.RequestAsync(new ShareTextRequest { Title = "Invito a MioRicettario", Text = InviteMessage(code) });
         }
@@ -473,7 +474,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            var info = await _sync.Drive.UseFolderAsync(folderId);
+            var info = await _sync.UseFolderAsync(folderId);
             var shared = await _sync.ApplySharedSettingsAsync(folderId: folderId);
             await _sync.Drive.DeleteNamedFileAsync(fileName, folderId);
             await LoadProviderFieldsFromSettingsAsync();
@@ -563,7 +564,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var info = await _sync.Drive.UseFolderAsync(FolderLink);
+            var info = await _sync.UseFolderAsync(FolderLink);
             SharedStatus = $"Ora usi la cartella «{info.Name}» di {info.OwnerName ?? info.OwnerEmail}. Sincronizzo…";
             await _sync.SyncNowAsync();
             await RefreshSharedInfoAsync();

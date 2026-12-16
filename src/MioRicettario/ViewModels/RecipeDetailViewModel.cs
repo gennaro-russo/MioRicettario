@@ -43,7 +43,7 @@ public sealed record PartView(string Title, List<IngredientItem> Ingredients, Li
 }
 
 public sealed partial class RecipeDetailViewModel(RecipeRepository repository, RecipeShareService shareService, RecipeRefreshService refresher,
-    PhotoService photos, ShoppingRepository shopping, AiReviewService aiReview)
+    PhotoService photos, ShoppingRepository shopping, AiReviewService aiReview, MenuRepository menus)
     : ObservableObject, IQueryAttributable
 {
     private Guid _id;
@@ -200,6 +200,45 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         await CommunityToolkitToast.ShowAsync($"🛒 {items.Count} ingredienti di {string.Join(", ", titles)} aggiunti alla lista della spesa");
     }
 
+    /// <summary>
+    /// Salva una sola modifica partendo dalla versione più recente nel database: la ricetta aperta
+    /// può essere vecchia (es. aggiornata dalla sincronizzazione mentre la pagina era aperta).
+    /// </summary>
+    private async Task SaveFieldAsync(Action<Recipe> change)
+    {
+        if (Recipe is null) return;
+        var fresh = await repository.GetAsync(Recipe.Id) ?? Recipe;
+        change(fresh);
+        await repository.SaveAsync(fresh);
+    }
+
+    /// <summary>Aggiunge la ricetta a un menu esistente o a uno nuovo.</summary>
+    [RelayCommand]
+    private async Task AddToMenuAsync()
+    {
+        if (Recipe is null) return;
+        const string create = "+ Nuovo menu…";
+        var all = await menus.GetMenusAsync();
+        var names = all.Select(m => m.Name).Append(create).ToArray();
+        var choice = await Shell.Current.DisplayActionSheetAsync("Aggiungi a un menu", "Annulla", null, names);
+        if (choice is null or "Annulla") return;
+
+        Core.Menus.Menu? menu;
+        if (choice == create)
+        {
+            var name = await Shell.Current.DisplayPromptAsync("Nuovo menu", "Come lo chiami?", "Crea", "Annulla", "Natale");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            menu = new Core.Menus.Menu { Name = name.Trim() };
+        }
+        else menu = all.FirstOrDefault(m => m.Name == choice);
+        if (menu is null) return;
+
+        if (menu.Entries.All(e => e.RecipeId != Recipe.Id))
+            menu.Entries.Add(new Core.Menus.MenuEntry { RecipeId = Recipe.Id, Servings = Servings != BaseServings && Servings > 0 ? Servings : null });
+        await menus.SaveAsync(menu);
+        await CommunityToolkitToast.ShowAsync($"«{Recipe.Title}» aggiunta al menu «{menu.Name}»");
+    }
+
     /// <summary>Riordina questa ricetta con l'AI (anche se era già stata revisionata).</summary>
     [RelayCommand]
     private async Task AiReviewAsync()
@@ -251,10 +290,12 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         if (Recipe is null) return;
         var picked = await RecipePicker.PickAsync(repository, Recipe.Id, Recipe.LinkedRecipeIds);
         if (picked is null) return;
-        var before = Recipe.LinkedRecipeIds.ToList();
-        Recipe.LinkedRecipeIds.Add(picked.Id);
-        await repository.SaveAsync(Recipe);
-        await repository.UpdateBacklinksAsync(Recipe, before);
+        var fresh = await repository.GetAsync(Recipe.Id) ?? Recipe;
+        var before = fresh.LinkedRecipeIds.ToList();
+        if (!fresh.LinkedRecipeIds.Contains(picked.Id)) fresh.LinkedRecipeIds.Add(picked.Id);
+        await repository.SaveAsync(fresh);
+        await repository.UpdateBacklinksAsync(fresh, before);
+        Recipe.LinkedRecipeIds = fresh.LinkedRecipeIds.ToList();
         await RebuildLinksAsync();
     }
 
@@ -366,7 +407,7 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         var photo = await photos.ChooseAsync("Foto della ricetta", HasPhoto);
         if (photo is null) return;
         Recipe.ImageUrl = photo.Length == 0 ? null : photo;
-        await repository.SaveAsync(Recipe);
+        await SaveFieldAsync(r => r.ImageUrl = Recipe.ImageUrl);
         OnPropertyChanged(nameof(Photo));
         OnPropertyChanged(nameof(HasPhoto));
     }
@@ -379,7 +420,8 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         if (photo is null) return;
         if (photo.Length == 0) Recipe.StepPhotos.Remove(step.Index);
         else Recipe.StepPhotos[step.Index] = photo;
-        await repository.SaveAsync(Recipe);
+        var stepPhotos = new Dictionary<int, string>(Recipe.StepPhotos);
+        await SaveFieldAsync(r => r.StepPhotos = stepPhotos);
         RebuildSteps();
         RebuildParts();
     }
@@ -401,7 +443,8 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
     {
         if (Recipe is null) return;
         Recipe.IsFavorite = !Recipe.IsFavorite;
-        await repository.SaveAsync(Recipe);
+        var fav = Recipe.IsFavorite;
+        await SaveFieldAsync(r => r.IsFavorite = fav);
         OnPropertyChanged(nameof(IsFavorite));
     }
 

@@ -15,6 +15,7 @@
                      IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Edit}, Size=24, Color=White}" />
         <ToolbarItem Text="Condividi" Command="{Binding ShareCommand}"
                      IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Share}, Size=24, Color=White}" />
+        <ToolbarItem Text="Aggiungi a un menu" Order="Secondary" Command="{Binding AddToMenuCommand}" />
         <ToolbarItem Text="Foto della ricetta" Order="Secondary" Command="{Binding ChangePhotoCommand}" />
         <ToolbarItem Text="Collega una ricetta" Order="Secondary" Command="{Binding AddLinkCommand}" />
         <ToolbarItem Text="Mostra/nascondi video" Order="Secondary" Command="{Binding ToggleVideoCommand}" />

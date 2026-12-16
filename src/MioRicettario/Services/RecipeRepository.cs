@@ -29,6 +29,9 @@ public sealed class RecipeRepository : ISyncLocalStore
     /// <summary>Scatta dopo ogni modifica (anche da sincronizzazione).</summary>
     public event EventHandler? Changed;
 
+    /// <summary>True mentre si notifica una modifica arrivata dalla sincronizzazione (non deve farne partire un'altra).</summary>
+    public bool LastChangeFromSync { get; private set; }
+
     private readonly SettingsService _settings;
 
     public RecipeRepository(SettingsService settings)
@@ -189,8 +192,23 @@ public sealed class RecipeRepository : ISyncLocalStore
     public async Task SaveFromRemoteAsync(Recipe recipe)
     {
         await InitAsync();
-        await _db.InsertOrReplaceAsync(ToRow(recipe));
-        OnChanged();
+        var row = ToRow(recipe);
+        var written = false;
+        // Nella stessa transazione: se nel frattempo la ricetta è stata modificata sul telefono
+        // (dall'utente o dalla revisione AI) la copia scaricata, più vecchia, non deve sovrascriverla.
+        await _db.RunInTransactionAsync(c =>
+        {
+            var existing = c.Find<RecipeRow>(row.Id);
+            if (existing is not null && existing.UpdatedAtTicks > row.UpdatedAtTicks) return;
+            c.InsertOrReplace(row);
+            written = true;
+        });
+        if (written)
+        {
+            LastChangeFromSync = true;
+            try { OnChanged(); }
+            finally { LastChangeFromSync = false; }
+        }
     }
 
     public async Task SetRemoteIdAsync(Guid recipeId, string remoteId)

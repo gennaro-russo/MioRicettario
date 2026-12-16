@@ -65,6 +65,15 @@ internal static class HelpContent
 </ol>
 <p>Se non vuoi usare l'AI di chi ti ha invitato, in <b>Lettura ricette con l'AI</b> spegni «Usa l'AI di chi mi ha invitato» e inserisci la tua chiave.</p>
 
+<h2 id="menu">Menu</h2>
+<ul>
+  <li>Scheda <b>Menu</b> → <b>Nuovo menu</b> (es. «Natale»): scegli occasione (pranzo, cena…), data, numero di persone e una descrizione.</li>
+  <li><b>Aggiungi ricette</b>: spunta tutte quelle che servono. Vengono raggruppate per portata (antipasti, primi, secondi, dolci).</li>
+  <li>Le ricette con le porzioni indicate si calcolano per le persone del menu; con il pulsante accanto a ogni ricetta cambi porzioni o dose (×2, ×3…).</li>
+  <li><b>Spesa del menu</b>: tutti gli ingredienti sommati e divisi per reparto, più le cose extra (es. spumante). Spunta quello che hai, poi condividila o <b>copiala nella lista della spesa</b> di casa.</li>
+  <li>Da una ricetta: menu ⋮ → <b>Aggiungi a un menu</b>. Con il ricettario di famiglia i menu sono condivisi.</li>
+</ul>
+
 <h2 id="spesa">Lista della spesa</h2>
 <ul>
   <li>In una ricetta tocca <b>🛒 Spesa</b>: gli ingredienti vengono aggiunti per le porzioni scelte, sommando quelli già in lista (es. 300 g + 200 g di farina = 500 g).</li>

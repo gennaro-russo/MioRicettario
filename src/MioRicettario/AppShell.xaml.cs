@@ -10,6 +10,9 @@ public partial class AppShell : Shell
         InitializeComponent();
 
         Routing.RegisterRoute(nameof(RecipeDetailPage), typeof(RecipeDetailPage));
+        Routing.RegisterRoute(nameof(MenuDetailPage), typeof(MenuDetailPage));
+        Routing.RegisterRoute(nameof(MenuRecipePickerPage), typeof(MenuRecipePickerPage));
+        Routing.RegisterRoute(nameof(MenuShoppingPage), typeof(MenuShoppingPage));
         Routing.RegisterRoute(nameof(ImportPage), typeof(ImportPage));
         Routing.RegisterRoute(nameof(EditRecipePage), typeof(EditRecipePage));
         Routing.RegisterRoute(nameof(CookingModePage), typeof(CookingModePage));

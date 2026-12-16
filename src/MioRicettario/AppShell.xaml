@@ -11,6 +11,10 @@
                       Icon="tab_recipes.png"
                       ContentTemplate="{DataTemplate views:RecipesPage}"
                       Route="recipes" />
+        <ShellContent Title="Menu"
+                      Icon="tab_menu.png"
+                      ContentTemplate="{DataTemplate views:MenusPage}"
+                      Route="menus" />
         <ShellContent Title="Spesa"
                       Icon="tab_shopping.png"
                       ContentTemplate="{DataTemplate views:ShoppingListPage}"

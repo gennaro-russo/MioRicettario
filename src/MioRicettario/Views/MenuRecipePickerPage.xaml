@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
+             x:Class="MioRicettario.Views.MenuRecipePickerPage"
+             x:DataType="vm:MenuRecipePickerViewModel"
+             Title="Aggiungi ricette">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <SearchBar Text="{Binding SearchText}" Placeholder="Cerca (nome, portata, tag…)" Margin="8,4" />
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Items}" SelectionMode="None" Margin="8,0">
+            <CollectionView.EmptyView>
+                <Label Text="Nessuna ricetta trovata." Style="{StaticResource Muted}" HorizontalOptions="Center" Margin="24" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:PickableRecipe">
+                    <Grid ColumnDefinitions="Auto,56,*" ColumnSpacing="10" Padding="4,4" HeightRequest="64">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleCommand, Source={RelativeSource AncestorType={x:Type vm:MenuRecipePickerViewModel}}, x:DataType=vm:MenuRecipePickerViewModel}"
+                                                  CommandParameter="{Binding .}" />
+                        </Grid.GestureRecognizers>
+                        <CheckBox IsChecked="{Binding IsSelected, Mode=OneWay}" InputTransparent="True" VerticalOptions="Center" />
+                        <Border Grid.Column="1" StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                            <Grid>
+                                <Image Source="placeholder_recipe.png" Aspect="AspectFill" />
+                                <Image Source="{Binding ImageUrl, Converter={StaticResource Photo}}" IsVisible="{Binding HasImage}" Aspect="AspectFill" />
+                            </Grid>
+                        </Border>
+                        <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
+                            <Label Text="{Binding Title}" FontSize="16" MaxLines="1" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" FontSize="12" MaxLines="1" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" Text="{Binding ButtonText}" Margin="16,8,16,12" Command="{Binding ConfirmCommand}" MaximumWidthRequest="728" />
+    </Grid>
+</ContentPage>

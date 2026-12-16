@@ -18,10 +18,12 @@ public static partial class ShoppingListBuilder
         @"barattoli|barattolo|bottiglie|bottiglia|lattine|lattina|cubetti|cubetto|fette|fetta|pezzi|pezzo|panetti|panetto|" +
         @"teste|testa|cespi|cespo|gambi|gambo|noce|noci|rotoli|rotolo|vaschette|vaschetta|n\.";
 
-    [GeneratedRegex(@"^(?<q>(?:\d+(?:[.,]\d+)?|\d+/\d+|½|¼|¾|⅓|⅔)(?:\s*(?:-|–|o)\s*\d+(?:[.,]\d+)?)?)\s*(?<u>(?:" + Units + @")\b\.?)?\s*(?:di\s+|d'|d’)?(?<name>.+)$", RegexOptions.IgnoreCase)]
+    private const string Qty = @"(?:\d+\s+\d+/\d+|\d+\s*[½¼¾⅓⅔]|\d+/\d+|\d+(?:[.,]\d+)?|[½¼¾⅓⅔])";
+
+    [GeneratedRegex(@"^(?<q>" + Qty + @"(?:\s*(?:-|–|o)\s*\d+(?:[.,]\d+)?)?)\s*(?<u>(?:" + Units + @")\b\.?)?\s*(?:di\s+|d'|d’)?(?<name>.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex LeadingQuantity();
 
-    [GeneratedRegex(@"^(?<name>.+?)[\s:]+(?<q>(?:\d+(?:[.,]\d+)?|\d+/\d+|½|¼|¾)(?:\s*(?:-|–)\s*\d+(?:[.,]\d+)?)?)\s*(?<u>(?:" + Units + @")\b\.?)?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<name>.+?)[\s:]+(?<q>" + Qty + @"(?:\s*(?:-|–)\s*\d+(?:[.,]\d+)?)?)\s*(?<u>(?:" + Units + @")\b\.?)?$", RegexOptions.IgnoreCase)]
     private static partial Regex TrailingQuantity();
 
     [GeneratedRegex(@"\b(q\.?\s?b\.?|quanto basta|a piacere|facoltativ[oa]|per (?:ungere|spolverizzare|decorare|guarnire|la teglia))\b\.?", RegexOptions.IgnoreCase)]
@@ -88,7 +90,7 @@ public static partial class ShoppingListBuilder
         {
             name = m.Groups["name"].Value;
             var q = m.Groups["q"].Value;
-            if (double.TryParse(q.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var qv)) q = Num(qv);
+            if (IngredientScaler.TryParseQuantity(q, out var qv)) q = Num(qv);
             quantity = (q + " " + NormalizeUnit(m.Groups["u"].Value)).Trim();
         }
 
@@ -98,7 +100,7 @@ public static partial class ShoppingListBuilder
         if (Water().IsMatch(name)) return null;
         name = char.ToLower(name[0], It) + name[1..];
 
-        return new ShoppingItem { Name = name, Quantity = quantity.Length == 0 ? null : quantity, Aisle = ShoppingAisles.Guess(name) };
+        return new ShoppingItem { Name = name, Quantity = quantity.Length == 0 ? null : NormalizeQuantity(quantity), Aisle = ShoppingAisles.Guess(name) };
     }
 
     /// <summary>Unisce le voci uguali: "200 g farina" + "300 g farina" → "500 g".</summary>
@@ -172,11 +174,15 @@ public static partial class ShoppingListBuilder
         return string.Join(" + ", parts.Select(FormatPart).Concat(texts));
     }
 
+    /// <summary>"1000 g" → "1 kg", "1500 ml" → "1,5 l"; il resto resta com'è.</summary>
+    public static string NormalizeQuantity(string quantity) =>
+        TryParsePart(quantity, out var p) ? FormatPart(p) : quantity;
+
     private static bool TryParsePart(string text, out Part part)
     {
         part = new Part(0, "");
-        var m = Regex.Match(text.Trim(), @"^(?<n>\d+(?:[.,]\d+)?)\s*(?<u>.*)$");
-        if (!m.Success || !double.TryParse(m.Groups["n"].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
+        var m = Regex.Match(text.Trim(), @"^(?<n>" + Qty + @")\s*(?<u>.*)$");
+        if (!m.Success || !IngredientScaler.TryParseQuantity(m.Groups["n"].Value, out var v))
             return false;
         var unit = NormalizeUnit(m.Groups["u"].Value);
         // Porto tutto all'unità base così 1 kg + 500 g si sommano.

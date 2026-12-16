@@ -1,4 +1,5 @@
 using MioRicettario.Core.Ai;
+using MioRicettario.Core.Menus;
 using MioRicettario.Core.Sharing;
 using MioRicettario.Core.Shopping;
 using MioRicettario.Core.Sync;
@@ -13,17 +14,27 @@ public sealed class SyncService
     private readonly SettingsService _settings;
     private readonly SyncEngine _engine;
     private readonly ShoppingRepository _shopping;
+    private readonly MenuRepository _menus;
 
     /// <summary>Accesso diretto a Drive per la gestione della cartella condivisa.</summary>
     public GoogleDriveRemote Drive { get; }
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CancellationTokenSource? _debounce;
     private bool _suppressAuto;
+    private volatile bool _dirty;
 
     public event EventHandler<string>? StatusChanged;
 
     /// <summary>Sincronizzazione completata con successo (es. per avviare la revisione AI).</summary>
     public event EventHandler? SyncCompleted;
+
+    /// <summary>Cambia cartella aspettando che finisca un'eventuale sincronizzazione in corso.</summary>
+    public async Task<DriveFolderInfo> UseFolderAsync(string linkOrId)
+    {
+        await _lock.WaitAsync();
+        try { return await Drive.UseFolderAsync(linkOrId); }
+        finally { _lock.Release(); }
+    }
 
     /// <summary>Messaggio di stato da altri servizi (es. revisione AI), mostrato sotto l'elenco ricette.</summary>
     public void ReportStatus(string message) => StatusChanged?.Invoke(this, message);
@@ -31,9 +42,10 @@ public sealed class SyncService
     public bool IsSyncing { get; private set; }
 
     public SyncService(RecipeRepository repository, GoogleAuthService auth, SettingsService settings, HttpClient http,
-        ShoppingRepository shopping)
+        ShoppingRepository shopping, MenuRepository menus)
     {
         _shopping = shopping;
+        _menus = menus;
         _repository = repository;
         _auth = auth;
         _settings = settings;
@@ -43,8 +55,9 @@ public sealed class SyncService
             () => settings.SharedMode);
         _engine = new SyncEngine(repository, Drive);
 
-        _repository.Changed += (_, _) => ScheduleAutoSync();
+        _repository.Changed += (_, _) => { if (!_repository.LastChangeFromSync) ScheduleAutoSync(); };
         _shopping.Changed += (_, _) => { if (!_shopping.LastChangeFromSync) ScheduleAutoSync(); };
+        _menus.Changed += (_, _) => { if (!_menus.LastChangeFromSync) ScheduleAutoSync(); };
     }
 
     public async Task<SyncReport> SyncNowAsync(CancellationToken ct = default)
@@ -56,7 +69,7 @@ public sealed class SyncService
 
         await _lock.WaitAsync(ct);
         IsSyncing = true;
-        _suppressAuto = true; // i salvataggi fatti dalla sync non devono far ripartire la sync
+        _suppressAuto = true; // le modifiche fatte durante la sync vengono ricordate (_dirty) e inviate subito dopo
         StatusChanged?.Invoke(this, "Sincronizzazione in corso…");
         try
         {
@@ -65,6 +78,7 @@ public sealed class SyncService
                 StatusChanged?.Invoke(this, "Trovato il ricettario condiviso: sincronizzo con quello…");
             var report = await _engine.SyncAsync(ct);
             await SyncShoppingListAsync(ct);
+            await SyncMenusAsync(ct);
             await SyncSharedSettingsAsync(ct);
             _settings.LastSyncUtc = DateTime.UtcNow;
             StatusChanged?.Invoke(this, report.ToString());
@@ -81,6 +95,12 @@ public sealed class SyncService
             _suppressAuto = false;
             IsSyncing = false;
             _lock.Release();
+            // Modifiche fatte sul telefono mentre la sync girava (es. una voce della spesa spuntata): le invio.
+            if (_dirty)
+            {
+                _dirty = false;
+                ScheduleAutoSync();
+            }
         }
     }
 
@@ -105,15 +125,27 @@ public sealed class SyncService
         try
         {
             var remoteJson = await Drive.ReadNamedFileAsync(ShoppingListSync.FileName, ct: ct);
-            var local = await _shopping.GetAllForSyncAsync();
-            var merged = ShoppingListSync.Merge(local, ShoppingListSync.Deserialize(remoteJson));
-            var mergedJson = ShoppingListSync.Serialize(merged);
-            if (mergedJson != ShoppingListSync.Serialize(local)) await _shopping.ReplaceFromSyncAsync(merged);
+            var mergedJson = await _shopping.MergeFromSyncAsync(ShoppingListSync.Deserialize(remoteJson));
             if (mergedJson != remoteJson) await Drive.WriteNamedFileAsync(ShoppingListSync.FileName, mergedJson, ct: ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             StatusChanged?.Invoke(this, "Lista della spesa non sincronizzata: " + ex.Message);
+        }
+    }
+
+    /// <summary>Menu: un solo file nella cartella, unito menu per menu (vince la modifica più recente).</summary>
+    private async Task SyncMenusAsync(CancellationToken ct)
+    {
+        try
+        {
+            var remoteJson = await Drive.ReadNamedFileAsync(MenuSync.FileName, ct: ct);
+            var mergedJson = await _menus.MergeFromSyncAsync(MenuSync.Deserialize(remoteJson));
+            if (mergedJson != remoteJson) await Drive.WriteNamedFileAsync(MenuSync.FileName, mergedJson, ct: ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusChanged?.Invoke(this, "Menu non sincronizzati: " + ex.Message);
         }
     }
 
@@ -156,7 +188,9 @@ public sealed class SyncService
     /// <summary>Legge le impostazioni di chi ha invitato e, se diverse, le applica. Restituisce le impostazioni lette.</summary>
     public async Task<SharedSettings?> ApplySharedSettingsAsync(CancellationToken ct = default, string? folderId = null)
     {
-        var json = await Drive.ReadNamedFileAsync(SharedSettings.FileName, folderId, ct);
+        // Valgono solo le impostazioni scritte dal proprietario della cartella (non da un altro invitato).
+        var owner = (folderId is null ? await Drive.GetFolderInfoAsync(ct) : await Drive.GetFolderInfoAsync(folderId, ct)).OwnerEmail;
+        var json = await Drive.ReadNamedFileAsync(SharedSettings.FileName, folderId, ct, owner);
         var shared = SharedSettings.FromJson(json);
         if (shared is null || !_settings.UseSharedAi || !shared.HasAi) return shared;
         if (json == _settings.LastSharedSettingsJson && _settings.SharedAiOwner is not null) return shared;
@@ -172,7 +206,8 @@ public sealed class SyncService
 
     private void ScheduleAutoSync()
     {
-        if (_suppressAuto || !_settings.AutoSync) return;
+        if (!_settings.AutoSync) return;
+        if (_suppressAuto) { _dirty = true; return; }
         _debounce?.Cancel();
         var cts = _debounce = new CancellationTokenSource();
         _ = Task.Run(async () =>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
+             x:Class="MioRicettario.Views.MenuDetailPage"
+             x:DataType="vm:MenuDetailViewModel"
+             Title="{Binding Name}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Condividi" Command="{Binding ShareCommand}"
+                     IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Share}, Size=24, Color=White}" />
+        <ToolbarItem Text="Duplica il menu" Order="Secondary" Command="{Binding DuplicateCommand}" />
+        <ToolbarItem Text="Elimina il menu" Order="Secondary" Command="{Binding DeleteCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,24" Spacing="10" MaximumWidthRequest="760">
+                <Entry Text="{Binding Name}" Placeholder="Nome del menu" FontFamily="Serif" FontSize="22" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <Picker Title="Occasione" ItemsSource="{Binding Occasions}" SelectedItem="{Binding Occasion}" />
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                        <CheckBox IsChecked="{Binding HasDate}" VerticalOptions="Center" />
+                        <DatePicker Grid.Column="1" Date="{Binding Date}" Format="ddd d MMM yyyy" IsEnabled="{Binding HasDate}" />
+                    </Grid>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                    <Label Text="{Binding GuestsText}" VerticalOptions="Center" FontAttributes="Bold" />
+                    <Button Grid.Column="1" Text="{x:Static local:Icons.Remove}" FontFamily="Icons" Style="{StaticResource SecondaryButton}"
+                            WidthRequest="48" HeightRequest="44" Padding="0" Command="{Binding FewerGuestsCommand}" />
+                    <Button Grid.Column="2" Text="{x:Static local:Icons.Add}" FontFamily="Icons" Style="{StaticResource SecondaryButton}"
+                            WidthRequest="48" HeightRequest="44" Padding="0" Command="{Binding MoreGuestsCommand}" />
+                </Grid>
+                <Label Style="{StaticResource Muted}" FontSize="13"
+                       Text="Le ricette con le porzioni indicate vengono calcolate per queste persone. Tocca una ricetta per cambiare porzioni o dose." />
+
+                <Editor Text="{Binding Description}" Placeholder="Descrizione (es. pranzo di Natale dai nonni, vini, orari…)" AutoSize="TextChanges" />
+
+                <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                    <Label Text="Ricette" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding Summary}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                </Grid>
+                <Label Text="Nessuna ricetta: tocca «Aggiungi ricette»." Style="{StaticResource Muted}" IsVisible="{Binding IsEmpty}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Courses}" Spacing="6">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MenuCourseGroup">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" Margin="0,8,0,0"
+                                       TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource PrimaryOnDark}}" />
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding .}" Spacing="6">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MenuRecipeRow">
+                                            <Border Style="{StaticResource Card}" Padding="0">
+                                                <Grid ColumnDefinitions="72,*,Auto,Auto" HeightRequest="72">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding OpenRecipeCommand, Source={RelativeSource AncestorType={x:Type vm:MenuDetailViewModel}}, x:DataType=vm:MenuDetailViewModel}"
+                                                                              CommandParameter="{Binding .}" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Image Source="placeholder_recipe.png" Aspect="AspectFill" />
+                                                    <Image Source="{Binding ImageUrl, Converter={StaticResource Photo}}" IsVisible="{Binding HasImage}" Aspect="AspectFill" />
+                                                    <VerticalStackLayout Grid.Column="1" Padding="12,6" VerticalOptions="Center" Spacing="2">
+                                                        <Label Text="{Binding Title}" Style="{StaticResource CardTitle}" FontSize="16" MaxLines="2" LineBreakMode="TailTruncation" />
+                                                        <Label Text="{Binding ServingsText}" Style="{StaticResource Muted}" FontSize="13" />
+                                                    </VerticalStackLayout>
+                                                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Text="{x:Static local:Icons.Tune}"
+                                                            Command="{Binding ChangeServingsCommand, Source={RelativeSource AncestorType={x:Type vm:MenuDetailViewModel}}, x:DataType=vm:MenuDetailViewModel}"
+                                                            CommandParameter="{Binding .}" />
+                                                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Text="{x:Static local:Icons.Close}"
+                                                            Command="{Binding RemoveCommand, Source={RelativeSource AncestorType={x:Type vm:MenuDetailViewModel}}, x:DataType=vm:MenuDetailViewModel}"
+                                                            CommandParameter="{Binding .}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Button Text="Aggiungi ricette" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" Margin="0,6,0,0"
+                        ImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Add}, Size=20, Color={StaticResource Primary}}" ContentLayout="Left,8"
+                        Command="{Binding AddRecipesCommand}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid Grid.Row="1" Padding="16,8,16,10" BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <Button Text="Spesa del menu" Command="{Binding ShoppingCommand}" MaximumWidthRequest="728"
+                    ImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Cart}, Size=20, Color=White}" ContentLayout="Left,8" />
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -115,8 +115,29 @@ public sealed partial class RecipesViewModel : ObservableObject
         _sync = sync;
         _auth = auth;
         _settings = settings;
-        _repository.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(async () => await LoadAsync());
+        _repository.Changed += (_, _) => ScheduleReload();
         _sync.StatusChanged += (_, s) => MainThread.BeginInvokeOnMainThread(() => SyncStatus = s);
+    }
+
+    private CancellationTokenSource? _reloadCts;
+
+    /// <summary>
+    /// Ricarica l'elenco una volta sola dopo una raffica di modifiche (una sincronizzazione salva decine di ricette:
+    /// ricaricare a ogni salvataggio bloccava l'app).
+    /// </summary>
+    private void ScheduleReload()
+    {
+        _reloadCts?.Cancel();
+        var cts = _reloadCts = new CancellationTokenSource();
+        _ = Task.Delay(400, cts.Token).ContinueWith(t =>
+        {
+            if (t.IsCanceled) return;
+            MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                try { await LoadAsync(); }
+                catch (Exception ex) { SyncStatus = "Errore nel caricare le ricette: " + ex.Message; }
+            });
+        }, TaskScheduler.Default);
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();

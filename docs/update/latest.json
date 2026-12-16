@@ -1,7 +1,7 @@
 {
-  "version": "1.9.4",
-  "build": 19,
+  "version": "1.10.0",
+  "build": 20,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "45329092186192628510953fffffdfbbb6bc11ad15a1148781287d79d5425724",
-  "notes": "Lista della spesa, condivisione e PDF rispettano la dose scelta (×2, ×3…) anche nelle ricette senza porzioni indicate."
+  "sha256": "ba126064ca39679dc9af78bc52c0a00f722c75d75da00852b0497e5c83b2adc4",
+  "notes": "Novità: i Menu (es. Natale) con occasione, data, persone, ricette per portata e la loro lista della spesa. Correzioni: la sincronizzazione non sovrascrive più modifiche recenti, elenco ricette più veloce, frazioni e intervalli nelle dosi (1 1/2, 3-4, 1.000 g), revisione AI più sicura."
 }

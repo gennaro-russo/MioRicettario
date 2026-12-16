@@ -32,7 +32,15 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
             var q = Uri.EscapeDataString($"'{folderId}' in parents and trashed = false");
             var url = $"{Api}/files?q={q}&pageSize=1000&spaces=drive&fields=nextPageToken,files(id,name,modifiedTime,appProperties)"
                       + (pageToken is null ? "" : "&pageToken=" + Uri.EscapeDataString(pageToken));
-            var node = await SendJsonAsync(HttpMethod.Get, url, null, ct);
+            JsonNode? node;
+            try { node = await SendJsonAsync(HttpMethod.Get, url, null, ct); }
+            catch (DriveException ex) when (ex.Status == HttpStatusCode.NotFound)
+            {
+                // La cartella in uso non esiste più (eliminata da Drive): la ricerco alla prossima sincronizzazione.
+                // Solo qui: un 404 su un singolo file NON deve far cambiare cartella.
+                setFolderId("");
+                throw;
+            }
 
             foreach (var f in node?["files"]?.AsArray() ?? [])
             {
@@ -108,9 +116,10 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
     public Task<string> GetCurrentFolderIdAsync(CancellationToken ct = default) => EnsureFolderAsync(ct);
 
     /// <summary>Legge un file JSON per nome dalla cartella indicata (o da quella in uso). Null se non esiste.</summary>
-    public async Task<string?> ReadNamedFileAsync(string name, string? folderId = null, CancellationToken ct = default)
+    public async Task<string?> ReadNamedFileAsync(string name, string? folderId = null, CancellationToken ct = default,
+        string? ownerEmail = null)
     {
-        var id = await FindNamedFileIdAsync(name, folderId ?? await EnsureFolderAsync(ct), ct);
+        var id = await FindNamedFileIdAsync(name, folderId ?? await EnsureFolderAsync(ct), ct, ownerEmail);
         if (id is null) return null;
         using var req = await CreateRequestAsync(HttpMethod.Get, $"{Api}/files/{id}?alt=media", ct);
         using var resp = await http.SendAsync(req, ct);
@@ -149,11 +158,15 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
         catch (DriveException) { /* senza permessi sul file: pazienza, scade da solo */ }
     }
 
-    private async Task<string?> FindNamedFileIdAsync(string name, string folderId, CancellationToken ct)
+    /// <param name="ownerEmail">Se indicato, considera solo i file creati da questa persona (es. il proprietario della cartella).</param>
+    private async Task<string?> FindNamedFileIdAsync(string name, string folderId, CancellationToken ct, string? ownerEmail = null)
     {
         var q = Uri.EscapeDataString($"name = '{name.Replace("'", "\\'")}' and '{folderId}' in parents and trashed = false");
-        var node = await SendJsonAsync(HttpMethod.Get, $"{Api}/files?q={q}&spaces=drive&fields=files(id)&orderBy=modifiedTime desc", null, ct);
-        return node?["files"]?.AsArray().FirstOrDefault()?["id"]?.GetValue<string>();
+        var node = await SendJsonAsync(HttpMethod.Get, $"{Api}/files?q={q}&spaces=drive&fields=files(id,owners(emailAddress))&orderBy=modifiedTime desc", null, ct);
+        return (node?["files"]?.AsArray() ?? [])
+            .FirstOrDefault(f => ownerEmail is null || (f?["owners"]?.AsArray() ?? []).Any(o =>
+                string.Equals(o?["emailAddress"]?.GetValue<string>(), ownerEmail, StringComparison.OrdinalIgnoreCase)))
+            ?["id"]?.GetValue<string>();
     }
 
     /// <summary>Tutte le cartelle "MioRicettario" condivise con me in cui posso scrivere.</summary>
@@ -322,9 +335,6 @@ public sealed class GoogleDriveRemote(HttpClient http, Func<CancellationToken, T
         string? message = null;
         try { message = JsonNode.Parse(body)?["error"]?["message"]?.GetValue<string>(); }
         catch (JsonException) { }
-
-        // La cartella in cache potrebbe essere stata eliminata: la ricerco al prossimo giro.
-        if (resp.StatusCode == HttpStatusCode.NotFound) setFolderId("");
 
         throw new DriveException(resp.StatusCode, message ?? $"Errore Google Drive {(int)resp.StatusCode}");
     }

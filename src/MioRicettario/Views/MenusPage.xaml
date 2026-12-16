@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
+             x:Class="MioRicettario.Views.MenusPage"
+             x:DataType="vm:MenusViewModel"
+             Title="Menu">
+
+    <Grid RowDefinitions="*,Auto">
+        <CollectionView x:Name="MenuList" ItemsSource="{Binding Menus}" SelectionMode="None" Margin="8,8,8,0">
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="32" Spacing="12" VerticalOptions="Center">
+                    <Label Text="{x:Static local:Icons.RestaurantMenu}" FontFamily="Icons" FontSize="64" HorizontalOptions="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                    <Label Text="Nessun menu" FontAttributes="Bold" HorizontalOptions="Center" />
+                    <Label Style="{StaticResource Muted}" HorizontalTextAlignment="Center"
+                           Text="Crea un menu (per esempio «Natale») e mettici le ricette: antipasti, primi, secondi e dolci. Ogni menu ha la sua lista della spesa, calcolata per il numero di persone." />
+                    <Button Text="Crea un menu" HorizontalOptions="Center" Command="{Binding NewCommand}" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:MenuCard">
+                    <SwipeView>
+                        <SwipeView.RightItems>
+                            <SwipeItems Mode="Execute">
+                                <SwipeItem Text="Elimina" BackgroundColor="#C62828"
+                                           IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Delete}, Color=White}"
+                                           Command="{Binding DeleteCommand, Source={RelativeSource AncestorType={x:Type vm:MenusViewModel}}, x:DataType=vm:MenusViewModel}"
+                                           CommandParameter="{Binding .}" />
+                            </SwipeItems>
+                        </SwipeView.RightItems>
+                        <Border Style="{StaticResource Card}" Margin="4,5" Padding="0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:MenusViewModel}}, x:DataType=vm:MenusViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="104,*" HeightRequest="104">
+                                <Image Source="placeholder_recipe.png" Aspect="AspectFill" />
+                                <Image Source="{Binding ImageUrl, Converter={StaticResource Photo}}" IsVisible="{Binding HasImage}" Aspect="AspectFill" />
+                                <VerticalStackLayout Grid.Column="1" Padding="14,8" Spacing="3" VerticalOptions="Center">
+                                    <Label Text="{Binding Name}" Style="{StaticResource CardTitle}" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" Style="{StaticResource Muted}" MaxLines="1" />
+                                    <Label Text="{Binding Count}" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsPast}" Value="True">
+                                    <Setter Property="Opacity" Value="0.6" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                        </Border>
+                    </SwipeView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Button Grid.Row="1" Text="Nuovo menu" Margin="16,8,16,12" HorizontalOptions="Fill"
+                ImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Add}, Size=20, Color=White}" ContentLayout="Left,8"
+                Command="{Binding NewCommand}" MaximumWidthRequest="760" />
+    </Grid>
+</ContentPage>

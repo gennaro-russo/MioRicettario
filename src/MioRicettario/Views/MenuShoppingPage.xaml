@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MioRicettario.ViewModels"
+             xmlns:local="clr-namespace:MioRicettario"
+             x:Class="MioRicettario.Views.MenuShoppingPage"
+             x:DataType="vm:MenuShoppingViewModel"
+             Title="{Binding Title}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Condividi" Command="{Binding ShareCommand}"
+                     IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Share}, Size=24, Color=White}" />
+        <ToolbarItem Text="Togli tutte le spunte" Order="Secondary" Command="{Binding UncheckAllCommand}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Padding="12,10,12,4" MaximumWidthRequest="760">
+            <Entry Text="{Binding NewItemText}" Placeholder="Altro da comprare (es. 2 bottiglie spumante)" ReturnType="Done" ReturnCommand="{Binding AddExtraCommand}" />
+            <Button Grid.Column="1" Text="{x:Static local:Icons.Add}" FontFamily="Icons" FontSize="26" WidthRequest="52" HeightRequest="52" CornerRadius="26" Padding="0"
+                    Style="{StaticResource SecondaryButton}" Command="{Binding AddExtraCommand}" />
+        </Grid>
+        <Label Grid.Row="1" Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="16,0,16,4" />
+
+        <CollectionView Grid.Row="2" ItemsSource="{Binding Groups}" IsGrouped="True" SelectionMode="None" MaximumWidthRequest="760">
+            <CollectionView.EmptyView>
+                <Label Text="Aggiungi delle ricette al menu: qui comparirà tutto quello che serve comprare." Style="{StaticResource Muted}"
+                       HorizontalTextAlignment="Center" Margin="32" />
+            </CollectionView.EmptyView>
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="vm:ShoppingGroup">
+                    <Label Text="{Binding Name}" Style="{StaticResource SectionTitle}" Margin="16,12,16,2" />
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ShoppingRow">
+                    <SwipeView>
+                        <SwipeView.RightItems>
+                            <SwipeItems Mode="Execute">
+                                <SwipeItem Text="Togli" BackgroundColor="#C62828"
+                                           IconImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.Delete}, Color=White}"
+                                           Command="{Binding RemoveCommand, Source={RelativeSource AncestorType={x:Type vm:MenuShoppingViewModel}}, x:DataType=vm:MenuShoppingViewModel}"
+                                           CommandParameter="{Binding .}" />
+                            </SwipeItems>
+                        </SwipeView.RightItems>
+                        <Grid ColumnDefinitions="Auto,*" Padding="8,4,16,4" MinimumHeightRequest="52"
+                              BackgroundColor="{AppThemeBinding Light={StaticResource Background}, Dark={StaticResource BackgroundDark}}">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleCommand, Source={RelativeSource AncestorType={x:Type vm:MenuShoppingViewModel}}, x:DataType=vm:MenuShoppingViewModel}"
+                                                      CommandParameter="{Binding .}" />
+                            </Grid.GestureRecognizers>
+                            <CheckBox IsChecked="{Binding IsChecked, Mode=OneWay}" InputTransparent="True" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                <Label FontSize="17">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding Name}" />
+                                            <Span Text="  " />
+                                            <Span Text="{Binding Quantity}" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryOnDark}}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsChecked}" Value="True">
+                                            <Setter Property="TextDecorations" Value="Strikethrough" />
+                                            <Setter Property="Opacity" Value="0.5" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Style="{StaticResource Muted}" FontSize="12" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </SwipeView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <Grid Grid.Row="3" Padding="16,8,16,10" BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+            <Button Text="Copia nella lista della spesa" Style="{StaticResource SecondaryButton}" Command="{Binding CopyToMainListCommand}" MaximumWidthRequest="728"
+                    ImageSource="{FontImageSource FontFamily=Icons, Glyph={x:Static local:Icons.AddToCart}, Size=20, Color={StaticResource Primary}}" ContentLayout="Left,8" />
+        </Grid>
+    </Grid>
+</ContentPage>
