@@ -57,14 +57,19 @@ public static partial class ShoppingListBuilder
     /// <summary>Voci della lista per una ricetta, con le quantità ricalcolate sulle porzioni scelte.</summary>
     public static List<ShoppingItem> FromRecipe(Recipe recipe, int? servings = null)
     {
-        var factor = recipe.Servings is > 0 && servings is > 0 ? (double)servings.Value / recipe.Servings.Value : 1;
+        // Senza porzioni indicate la ricetta vale "dose ×1": servings è allora il moltiplicatore (×2, ×3…).
+        var baseServings = recipe.Servings is > 0 ? recipe.Servings.Value : 1;
+        var factor = servings is > 0 ? (double)servings.Value / baseServings : 1;
+        // Nella lista si vede per quante persone (o per quale dose) si sta comprando.
+        var label = factor == 1 ? recipe.Title
+            : recipe.Servings is > 0 ? $"{recipe.Title} ({servings} porz.)" : $"{recipe.Title} ×{servings}";
         var items = new List<ShoppingItem>();
         foreach (var raw in recipe.Ingredients)
         {
             if (RecipeSections.IsHeader(raw) || LooksLikeInstruction(raw)) continue;
             var item = ParseLine(IngredientScaler.Scale(raw, factor));
             if (item is null) continue;
-            item.ForRecipes.Add(recipe.Title);
+            item.ForRecipes.Add(label);
             items.Add(item);
         }
         return Combine(items);

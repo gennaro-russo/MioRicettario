@@ -15,8 +15,8 @@
 
     <ApplicationTitle>MioRicettario</ApplicationTitle>
     <ApplicationId>com.gennaro.mioricettario</ApplicationId>
-    <ApplicationDisplayVersion>1.9.3</ApplicationDisplayVersion>
-    <ApplicationVersion>18</ApplicationVersion>
+    <ApplicationDisplayVersion>1.9.4</ApplicationDisplayVersion>
+    <ApplicationVersion>19</ApplicationVersion>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>

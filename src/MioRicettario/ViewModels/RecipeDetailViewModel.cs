@@ -437,7 +437,7 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
         const string file = "File per MioRicettario";
         const string print = "Stampa o salva PDF";
         var choice = await Shell.Current.DisplayActionSheetAsync("Condividi la ricetta", "Annulla", null, text, pdf, print, file);
-        var servings = KnowsServings ? Servings : (int?)null;
+        var servings = Servings > 0 ? Servings : (int?)null;
         try
         {
             switch (choice)
@@ -458,7 +458,7 @@ public sealed partial class RecipeDetailViewModel(RecipeRepository repository, R
     private async Task PrintAsync()
     {
         if (Recipe is null) return;
-        try { await shareService.PrintAsync(Recipe, KnowsServings ? Servings : null); }
+        try { await shareService.PrintAsync(Recipe, Servings > 0 ? Servings : null); }
         catch (Exception ex) { await Shell.Current.DisplayAlertAsync("Stampa", ex.Message, "OK"); }
     }
 

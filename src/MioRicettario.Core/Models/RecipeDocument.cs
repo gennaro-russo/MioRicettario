@@ -33,7 +33,8 @@ public static class RecipeDocument
         var factor = (double)target / baseServings;
 
         var info = new List<string>();
-        if (r.Servings is > 0 || servings is > 0) info.Add($"{target} {(target == 1 ? "porzione" : "porzioni")}");
+        if (r.Servings is > 0) info.Add($"{target} {(target == 1 ? "porzione" : "porzioni")}");
+        else if (target > 1) info.Add($"dose ×{target}");
         if (r.PrepMinutes is int p) info.Add($"preparazione {p} min");
         if (r.CookMinutes is int c) info.Add($"cottura {c} min");
         if (!string.IsNullOrWhiteSpace(r.Author)) info.Add((r.Source == RecipeSource.Instagram ? "@" : "") + r.Author);

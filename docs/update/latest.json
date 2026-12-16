@@ -1,7 +1,7 @@
 {
-  "version": "1.9.3",
-  "build": 18,
+  "version": "1.9.4",
+  "build": 19,
   "apk": "https://gennaro-russo.github.io/MioRicettario/update/MioRicettario.apk",
-  "sha256": "6f914967e0905eb2303783e948d7a664a217613127f6c8253262268eb3173b65",
-  "notes": "Importazione da Instagram e Facebook: nuovo pulsante «Apri il post e prendi il testo», per vedere il post dentro l'app e usarne il testo con un tocco quando la lettura automatica non ci riesce."
+  "sha256": "45329092186192628510953fffffdfbbb6bc11ad15a1148781287d79d5425724",
+  "notes": "Lista della spesa, condivisione e PDF rispettano la dose scelta (×2, ×3…) anche nelle ricette senza porzioni indicate."
 }

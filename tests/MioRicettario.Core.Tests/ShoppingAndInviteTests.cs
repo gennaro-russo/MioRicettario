@@ -120,3 +120,15 @@ public class InviteTests
         Assert.Equal("KEY", back.ToAi().ApiKey);
     }
 }
+
+public class ShoppingDoseTests
+{
+    [Fact]
+    public void RecipeWithoutServings_UsesMultiplier()
+    {
+        var r = new MioRicettario.Core.Models.Recipe { Title = "Pancake", Ingredients = ["200 g farina", "2 uova"] };
+        var items = MioRicettario.Core.Shopping.ShoppingListBuilder.FromRecipe(r, 2);
+        Xunit.Assert.Equal("400 g", items.Single(i => i.Name == "farina").Quantity);
+        Xunit.Assert.Equal("4", items.Single(i => i.Name == "uova").Quantity);
+    }
+}
